@@ -83,16 +83,28 @@ const body = (e: EventInput) => ({
   end: { dateTime: new Date(e.start.getTime() + e.minutes * 60_000).toISOString(), timeZone: "America/New_York" },
 });
 
+/** Why the last createEvent failed, in Google's words, so Admin can show it. */
+export let lastCalendarError = "";
+
 export async function createEvent(e: EventInput): Promise<string | null> {
-  if (!calendarEnabled()) return null;
+  lastCalendarError = "";
+  if (!calendarEnabled()) { lastCalendarError = "GOOGLE_CALENDAR_ID isn't set in Vercel."; return null; }
   try {
     const t = await googleToken(SCOPE);
     const r = await fetch(`${API}/calendars/${encodeURIComponent(env.calendarId)}/events`, {
       method: "POST", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, body: JSON.stringify(body(e)),
     });
-    if (!r.ok) { console.error("calendar insert", r.status, await r.text()); return null; }
+    if (!r.ok) {
+      const text = await r.text();
+      console.error("calendar insert", r.status, text);
+      let msg = text; try { msg = (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? text; } catch {}
+      lastCalendarError = r.status === 403 || r.status === 404
+        ? `Google says: "${msg}". The calendar must be shared with ${env.saEmail} with "Make changes to events" (not just "See all event details").`
+        : `Google says (${r.status}): ${msg}`;
+      return null;
+    }
     return ((await r.json()) as { id: string }).id;
-  } catch { return null; }
+  } catch (err) { lastCalendarError = `Couldn't reach Google: ${(err as Error).message}`; return null; }
 }
 
 export async function moveEvent(id: string, e: EventInput) {

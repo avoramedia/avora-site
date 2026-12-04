@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { createDeliveryFolder, folderIdFrom, listFolder } from "@/lib/drive";
 import { esc, sendEmail } from "@/lib/email";
 import { fromEasternLocal, shootMinutes } from "@/lib/slots";
-import { calendarEnabled, createEvent, deleteEvent, moveEvent } from "@/lib/calendar";
+import { calendarEnabled, createEvent, deleteEvent, lastCalendarError, moveEvent } from "@/lib/calendar";
 import { booking } from "@/content/site";
 
 const STATUSES: Status[] = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
@@ -71,7 +71,7 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
       `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">View and download in your portal</a></p><p>Avora Media</p>`);
   }
   revalidatePath("/admin");
-  if (calendarFailed) return { ok: false, message: "Saved, but Google Calendar refused the event. See the note at the top of Admin." };
+  if (calendarFailed) return { ok: false, message: `Saved, but the calendar event wasn't created. ${lastCalendarError}` };
   return { ok: true, message: justDelivered ? (client?.email ? "Delivered. Client emailed." : "Delivered. No email on file, so nobody was emailed.") : "Saved." };
 }
 
@@ -137,4 +137,23 @@ export async function updateClientEmail(id: string, _: unknown, form: FormData) 
   if (error) return { ok: false, message: "Couldn't save. Try again." };
   revalidatePath("/admin");
   return { ok: true, message: email ? "Saved. They can sign in with this email now." : "Email removed." };
+}
+
+/** Puts an already-booked shoot on Drew's Google Calendar (for bookings made before the calendar was connected, or after a failure). */
+export async function addToCalendar(id: string, _: unknown, __?: FormData) {
+  await requireAdmin();
+  if (demoMode) return { ok: true, message: "Added to your calendar (preview mode, nothing stored)." };
+  const db = supabaseAdmin();
+  const { data: p } = await db.from("projects").select("address, package, sqft, shoot_at, duration_min, calendar_event_id, access_notes, clients(name, email, phone)").eq("id", id).single();
+  if (!p?.shoot_at) return { ok: false, message: "Set a shoot date first." };
+  if (p.calendar_event_id) return { ok: true, message: "Already on your calendar." };
+  const c = p.clients as unknown as { name: string; email: string | null; phone: string | null } | null;
+  const eventId = await createEvent({
+    title: `${p.package} · ${c?.name ?? ""}`, start: new Date(p.shoot_at), minutes: p.duration_min ?? shootMinutes(p.package, (p.sqft ?? 0) > 4000), location: p.address,
+    description: [c?.name, c?.email, c?.phone, p.access_notes ? `Notes: ${p.access_notes}` : ""].filter(Boolean).join("\n"),
+  });
+  if (!eventId) return { ok: false, message: lastCalendarError || "Google Calendar refused the event." };
+  await db.from("projects").update({ calendar_event_id: eventId }).eq("id", id);
+  revalidatePath("/admin");
+  return { ok: true, message: "Added to your calendar in red." };
 }

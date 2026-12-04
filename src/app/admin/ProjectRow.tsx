@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { updateProject } from "./actions";
+import { addToCalendar, updateProject } from "./actions";
 import type { Project } from "@/lib/data";
 import { toEasternLocal } from "@/lib/slots";
 import { fmtDate } from "@/components/portal/Status";
@@ -11,6 +11,7 @@ const statuses = ["requested", "scheduled", "shot", "editing", "delivered", "can
 
 export function ProjectRow({ p }: { p: Project }) {
   const [state, action, pending] = useActionState(updateProject.bind(null, p.id), null);
+  const [cal, addCal, adding] = useActionState(addToCalendar.bind(null, p.id), null);
   const [changing, setChanging] = useState(!p.shoot_at);
   const [dirty, setDirty] = useState(false);
   const [status, setStatus] = useState(p.status);
@@ -35,6 +36,9 @@ export function ProjectRow({ p }: { p: Project }) {
         <div className="flex items-center gap-2">
           {notes > 0 && <a href={`/portal/projects/${p.id}`} className="rounded-full bg-ivory px-3 py-1 text-xs font-medium text-ink">{notes} change {notes === 1 ? "request" : "requests"}</a>}
           {folder && <a href={folder} target="_blank" rel="noreferrer" className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-ivory">Drive ↗</a>}
+          {p.status === "scheduled" && p.shoot_at && !p.calendar_event_id && !cal?.ok && (
+            <button type="submit" formAction={addCal} disabled={adding} className="rounded-full bg-red-400/15 px-3 py-1 text-xs text-red-200 hover:bg-red-400/25">{adding ? "Adding…" : "＋ Add to my calendar"}</button>
+          )}
           <a href={`/portal/projects/${p.id}`} className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-ivory">View</a>
         </div>
       </div>
@@ -61,6 +65,7 @@ export function ProjectRow({ p }: { p: Project }) {
           )}
         </div>
       </div>
+      {cal?.message && <p role="status" className={`mt-3 text-sm ${cal.ok ? "text-emerald-200" : "text-red-300"}`}>{cal.message}</p>}
       {state?.message && <p role="status" className={`mt-3 text-sm ${state.ok ? "text-emerald-200" : "text-red-300"}`}>{state.message}</p>}
     </motion.form>
   );

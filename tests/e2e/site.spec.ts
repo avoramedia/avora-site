@@ -282,3 +282,10 @@ test("admin folds delivered projects by client, change requests stay up top", as
   await jody.click();
   await expect(page.getByText("127 Cresston Rd")).toBeVisible();
 });
+
+test("admin can put a booked shoot on the calendar", async ({ page }) => {
+  await page.goto("/admin");
+  const row = page.locator("form", { hasText: "14 Harbor View Ct" });
+  await row.getByRole("button", { name: /Add to my calendar/ }).click();
+  await expect(row.getByText("Added to your calendar (preview mode, nothing stored).")).toBeVisible();
+});

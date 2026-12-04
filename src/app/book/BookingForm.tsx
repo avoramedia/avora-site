@@ -50,7 +50,10 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
       <div className="mt-12 rounded-2xl border border-silver/50 bg-coal p-8 md:p-12">
         <h2 className="display text-4xl md:text-5xl">{state.event ? <>You&apos;re <em>booked.</em></> : <>Request <em>sent.</em></>}</h2>
         <p className="mt-4 max-w-xl text-ivory/80">{state.message}</p>
-        {state.event && <AddToCalendar e={state.event} />}
+        <div className="mt-8 flex flex-wrap gap-3">
+          <a href="/portal" className="press shine rounded-full bg-ivory px-6 py-3 text-sm font-medium text-ink">View my portal</a>
+          {state.event && <AddToCalendar e={state.event} />}
+        </div>
       </div>
     );
   }

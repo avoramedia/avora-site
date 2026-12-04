@@ -15,9 +15,9 @@ export function AddToCalendar({ e }: { e: ClientEvent }) {
     "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");
   return (
-    <div className="mt-8 flex flex-wrap gap-3">
-      <a href={google} target="_blank" rel="noopener noreferrer" className="press shine rounded-full bg-ivory px-6 py-3 text-sm font-medium text-ink">Add to Google Calendar</a>
+    <>
+      <a href={google} target="_blank" rel="noopener noreferrer" className="press rounded-full border border-line px-6 py-3 text-sm hover:border-ivory">Add to Google Calendar</a>
       <a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`} download="avora-shoot.ics" className="press rounded-full border border-line px-6 py-3 text-sm hover:border-ivory">Apple / Outlook (.ics)</a>
-    </div>
+    </>
   );
 }

@@ -66,6 +66,7 @@ test("a client can book a shoot end to end (preview mode)", async ({ page }) => 
   await expect(submit).toBeEnabled();
   await submit.click();
   await expect(page.getByRole("heading", { name: /booked/i })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View my portal" })).toHaveAttribute("href", "/portal");
   const g = page.getByRole("link", { name: "Add to Google Calendar" });
   await expect(g).toHaveAttribute("href", /calendar\.google\.com\/calendar\/render\?action=TEMPLATE.*dates=\d{8}T\d{6}Z%2F\d{8}T\d{6}Z/);
   await expect(page.getByRole("link", { name: /Apple \/ Outlook/ })).toHaveAttribute("href", /^data:text\/calendar/);

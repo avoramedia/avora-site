@@ -13,14 +13,15 @@ export function ServicesTabs({ menu, details }: { menu: BookCategory[]; details:
       <div role="tablist" aria-label="Services" className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:flex-col lg:overflow-visible">
         {menu.map((c, i) => (
           <button key={c.key} role="tab" aria-selected={active === c.key} onClick={() => setActive(c.key)}
-            className={`press group relative shrink-0 rounded-2xl border px-5 py-4 text-left lg:px-6 lg:py-5 ${active === c.key ? "border-ivory/60 bg-coal" : "border-line hover:border-mist"}`}>
-            <span className="flex items-baseline justify-between gap-6">
+            className={`press group relative shrink-0 rounded-2xl border px-5 py-4 text-left lg:flex lg:flex-1 lg:flex-col lg:justify-center lg:px-7 lg:py-6 ${active === c.key ? "border-ivory/60 bg-coal" : "border-line hover:border-mist"}`}>
+            <span className="flex w-full items-baseline justify-between gap-6">
               <span className="flex items-baseline gap-4">
                 <span className="hidden text-xs text-mist lg:inline">0{i + 1}</span>
                 <span className="whitespace-nowrap text-lg font-semibold lg:text-2xl">{c.title}</span>
               </span>
               <span className="hidden whitespace-nowrap text-sm text-silver lg:inline">{c.inquiry ? `from ${monthlyFrom.price}${monthlyFrom.per}` : `from ${c.options[0].price}`}</span>
             </span>
+            <span className={`mt-2 hidden max-w-sm text-sm lg:block ${active === c.key ? "text-mist" : "text-mist/60"}`}>{c.blurb}</span>
             {active === c.key && <motion.span layoutId="svc-pill" className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-ivory" transition={{ type: "spring", stiffness: 400, damping: 34 }} />}
           </button>
         ))}

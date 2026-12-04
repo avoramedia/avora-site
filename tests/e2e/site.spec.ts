@@ -51,6 +51,15 @@ test("Book buttons carry the package into the booking form", async ({ page }) =>
   await expect(page.getByLabel("House tour", { exact: true })).toHaveValue("Walkthrough + Drone");
 });
 
+test("pricing: brand content and monthly have their own buttons", async ({ page }) => {
+  await page.goto("/pricing");
+  await page.locator("li", { hasText: "Signature Reel + Drone" }).getByRole("link", { name: "Book" }).click();
+  await expect(page.getByRole("radio", { name: /Brand Content/ })).toBeChecked();
+  await page.goto("/pricing");
+  await page.getByRole("link", { name: "Let's talk" }).click();
+  await expect(page).toHaveURL(/type=plans/);
+});
+
 test("a client can book a shoot end to end (preview mode)", async ({ page }) => {
   await page.goto("/book");
   const submit = page.getByRole("button", { name: /choose a type|pick a time|confirm booking/i });

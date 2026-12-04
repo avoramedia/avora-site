@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 
 // Address suggestions while typing, from Photon (free OpenStreetMap search), biased toward Maryland.
 // Proxied here so results are cached and the browser never talks to a third party directly.
-type Feature = { geometry: { coordinates: [number, number] }; properties: { housenumber?: string; street?: string; name?: string; city?: string; town?: string; village?: string; county?: string; state?: string; postcode?: string; countrycode?: string } };
+type Feature = { geometry: { coordinates: [number, number] }; properties: { housenumber?: string; street?: string; name?: string; city?: string; town?: string; village?: string; county?: string; state?: string; postcode?: string; countrycode?: string; osm_key?: string; type?: string } };
 export type Suggestion = { label: string; lat: number; lon: number };
 
 const cache = new Map<string, { at: number; list: Suggestion[] }>();
@@ -16,16 +16,19 @@ export async function GET(req: NextRequest) {
   try {
     const u = new URL("https://photon.komoot.io/api/");
     u.search = new URLSearchParams({ q, limit: "6", lang: "en", lat: "39.3", lon: "-76.6", bbox: "-80.6,37.8,-74.9,40.8" }).toString();
-    for (const l of ["house", "street"]) u.searchParams.append("layer", l);
     const r = await fetch(u, { headers: { "user-agent": "AvoraBooking/1.0" }, signal: AbortSignal.timeout(4000) });
-    if (!r.ok) return Response.json([]);
+    if (!r.ok) { console.error("[address] photon", r.status, await r.text().catch(() => "")); return Response.json([]); }
     const j = (await r.json()) as { features: Feature[] };
+    // Many Maryland homes have no house number in OpenStreetMap yet: match the street and keep the number typed.
+    const typedNumber = /^\s*(\d+[a-z]?)\s/i.exec(q)?.[1];
     const seen = new Set<string>();
     const list: Suggestion[] = [];
     for (const f of j.features) {
       const p = f.properties;
       if (p.countrycode && p.countrycode !== "US") continue;
-      const street = [p.housenumber, p.street ?? p.name].filter(Boolean).join(" ");
+      if (!p.housenumber && !p.street && p.osm_key !== "highway") continue; // skip towns, shops and other places
+      const road = p.street ?? p.name;
+      const street = [p.housenumber ?? (road ? typedNumber : undefined), road].filter(Boolean).join(" ");
       const place = p.city ?? p.town ?? p.village ?? p.county;
       const label = [street, place, [p.state === "Maryland" ? "MD" : p.state, p.postcode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
       if (!street || seen.has(label)) continue;
@@ -34,7 +37,8 @@ export async function GET(req: NextRequest) {
     }
     cache.set(key, { at: Date.now(), list });
     return Response.json(list, { headers: { "cache-control": "public, max-age=3600" } });
-  } catch {
+  } catch (e) {
+    console.error("[address] photon", e);
     return Response.json([]);
   }
 }

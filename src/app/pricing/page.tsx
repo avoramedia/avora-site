@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { largeHomeFee, monthlyFrom, packages, singleVideos } from "@/content/site";
+import { bookingMenu, largeHomeFee, monthlyFrom, packages } from "@/content/site";
+
+const brand = bookingMenu.find((c) => c.key === "brand")!;
 
 export const metadata = { title: "Pricing | Avora Media" };
 
@@ -29,14 +31,16 @@ export default function Pricing() {
         <div>
           <h2 className="display text-3xl md:text-4xl">Brand content</h2>
           <ul className="mt-6 divide-y divide-line border-y border-line">
-            {singleVideos.map((v) => (
-              <li key={v.name} className="flex items-baseline justify-between gap-6 py-4">
-                <span><span className="block">{v.name}</span><span className="text-sm text-mist">{v.note}</span></span>
-                <span className="whitespace-nowrap font-semibold text-silver">{v.price}</span>
+            {brand.options.map((v) => (
+              <li key={v.name} className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+                <span><span className="block font-semibold">{v.name}</span>{v.name.startsWith("Try-it") && <span className="text-sm text-mist">Credited to your first month on a plan</span>}</span>
+                <span className="flex items-center gap-4">
+                  <span className="display whitespace-nowrap text-3xl">{v.price}</span>
+                  <Link href={`/book?package=${encodeURIComponent(v.name.toLowerCase())}`} className="press whitespace-nowrap rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-ink">Book</Link>
+                </span>
               </li>
             ))}
           </ul>
-          <Link href="/book?package=signature%20reel" className="mt-6 inline-block text-sm underline underline-offset-4">Book a Signature Reel</Link>
         </div>
         <div>
           <h2 className="display text-3xl md:text-4xl">Monthly content</h2>
@@ -45,7 +49,7 @@ export default function Pricing() {
             <p className="display mt-1 text-5xl">{monthlyFrom.price}<span className="text-xl text-mist">{monthlyFrom.per}</span></p>
             <ul className="mt-4 space-y-1 text-sm text-mist">{monthlyFrom.points.map((x) => <li key={x}>— {x}</li>)}</ul>
           </div>
-          <Link href="/book?type=plans" className="mt-6 inline-block text-sm underline underline-offset-4">Let&apos;s talk</Link>
+          <Link href="/book?type=plans" className="press mt-6 inline-block rounded-full bg-ivory px-7 py-3.5 text-sm font-medium text-ink">Let&apos;s talk</Link>
         </div>
       </section>
     </main>

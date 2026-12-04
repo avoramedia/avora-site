@@ -19,7 +19,11 @@ export function useMe() {
   return me;
 }
 
-const initial = (m: NonNullable<Me>) => (m.name?.trim()[0] ?? m.email[0]).toUpperCase();
+const PersonIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+    <circle cx="12" cy="8.5" r="3.75" /><path d="M4.75 20c1.2-3.6 4-5.4 7.25-5.4s6.05 1.8 7.25 5.4" />
+  </svg>
+);
 
 export function AccountMenu({ me }: { me: NonNullable<Me> }) {
   const [open, setOpen] = useState(false);
@@ -34,7 +38,7 @@ export function AccountMenu({ me }: { me: NonNullable<Me> }) {
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label="Account"
-        className="press grid h-10 w-10 place-items-center rounded-full border border-ivory/30 bg-coal text-sm font-semibold transition-colors hover:border-ivory">{initial(me)}</button>
+        className="press grid h-10 w-10 place-items-center rounded-full border border-ivory/30 bg-coal text-sm font-semibold transition-colors hover:border-ivory"><PersonIcon /></button>
       <AnimatePresence>
         {open && (
           <motion.div role="menu" initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.16 }}

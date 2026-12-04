@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import type { Project } from "@/lib/data";
 import { fmtDate } from "./Status";
 import { inRevision } from "@/lib/revision";
+import { Select } from "@/components/ui/Select";
 
 const chip: Record<string, string> = {
   requested: "bg-amber-300/15 text-amber-100", scheduled: "bg-sky-300/15 text-sky-100", shot: "bg-violet-300/15 text-violet-100",
@@ -54,10 +55,8 @@ export function Library({ projects, suffix = "" }: { projects: Project[]; suffix
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by address" aria-label="Search listings"
             className="w-full rounded-full border border-line bg-coal py-3 pl-11 pr-4 text-base outline-none transition-colors focus:border-silver" />
         </label>
-        <select value={sort} onChange={(e) => setSort(e.target.value as "new" | "az")} aria-label="Sort"
-          className="rounded-full border border-line bg-coal px-4 text-sm outline-none focus:border-silver">
-          <option value="new">Newest</option><option value="az">A to Z</option>
-        </select>
+        <Select value={sort} onChange={(v) => setSort(v as "new" | "az")} label="Sort" className="w-36 shrink-0"
+          options={[{ value: "new", label: "Newest" }, { value: "az", label: "A to Z" }]} />
       </div>
 
       {list.length === 0 ? (

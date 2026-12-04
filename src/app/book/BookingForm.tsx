@@ -4,6 +4,7 @@ import { createBooking } from "./actions";
 import { DatePicker } from "./DatePicker";
 import { AddToCalendar } from "./AddToCalendar";
 import { AddressInput } from "./AddressInput";
+import { Select } from "@/components/ui/Select";
 import type { Day } from "@/lib/slots";
 import type { BookCategory } from "@/content/site";
 
@@ -81,9 +82,8 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
           <div className="mt-6 rounded-2xl border border-line bg-coal p-5 md:p-6">
             <label htmlFor="package" className="mb-2 block text-sm text-mist">{cat.key === "real-estate" ? "House tour" : cat.key === "plans" ? "Plan" : "Option"}</label>
             <div className="flex flex-col gap-3 md:flex-row md:items-center">
-              <select id="package" name="package" value={option} onChange={(e) => setOption(e.target.value)} className={`${field} md:flex-1`}>
-                {cat.options.map((o) => <option key={o.name} value={o.name}>{o.name} · {o.price}</option>)}
-              </select>
+              <Select id="package" name="package" value={option} onChange={setOption} size="lg" className="md:flex-1"
+                options={cat.options.map((o) => ({ value: o.name, label: `${o.name} · ${o.price}` }))} />
               {chosen && <p className="display text-4xl md:w-48 md:text-right">{chosen.price}</p>}
             </div>
             {cat.note && <p className="mt-3 text-sm text-mist">{cat.note}</p>}
@@ -100,7 +100,7 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
           </div>
           {cat.askSize && (
             <div><label htmlFor="size" className="mb-2 block text-sm text-mist">Home size</label>
-              <select id="size" name="size" value={size} onChange={(e) => setSize(e.target.value)} className={field}>{sizes.map((s) => <option key={s}>{s}</option>)}</select></div>
+              <Select id="size" name="size" value={size} onChange={setSize} size="lg" options={sizes.map((s) => ({ value: s }))} /></div>
           )}
         </fieldset>
       )}

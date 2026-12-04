@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { allClients, allProjects, getViewer } from "@/lib/data";
 import { Clients } from "./Clients";
 import { demoMode, driveEnabled } from "@/lib/config";
-import { packages } from "@/content/site";
+import { bookingMenu } from "@/content/site";
 import { Board } from "./Board";
 import { inRevision } from "@/lib/revision";
 import { planUsage } from "@/lib/plan";
@@ -82,7 +82,11 @@ export default async function Admin() {
       <section className="mt-20">
         <h2 className="eyebrow">Toolbox</h2>
         <div className="mt-5 space-y-4">
-          <AddProject packages={packages.map((p) => p.name)} />
+          <AddProject clients={clients.map((c) => ({ id: c.id, name: c.name, email: c.email }))} packages={[
+            ...bookingMenu.filter((c) => !c.inquiry).map((c) => ({ group: c.title, options: c.options.map((o) => ({ value: o.name, hint: o.price })) })),
+            { group: "Monthly plan", options: [{ value: "Monthly reel", hint: "Counts toward their reels this month" }, { value: "Monthly content day", hint: "A shoot day for plan reels" }] },
+            { group: "Other", options: [{ value: "Custom" }] },
+          ]} />
           {old && <OldProjects folders={old} />}
           <Clients clients={clients} />
           <SetPassword />

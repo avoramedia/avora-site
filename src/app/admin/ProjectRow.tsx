@@ -7,6 +7,7 @@ import type { Project } from "@/lib/data";
 import { toEasternLocal } from "@/lib/slots";
 import { fmtDate } from "@/components/portal/Status";
 import { field, tone } from "./look";
+import { Select } from "@/components/ui/Select";
 
 // Requested and cancelled aren't picked by hand: requests arrive from the site, and Cancel shoot has its own button.
 const statuses = ["scheduled", "shot", "editing", "revision", "delivered"];
@@ -55,9 +56,10 @@ export function ProjectRow({ p }: { p: Project }) {
       </div>
 
       <div className="mt-5 grid gap-3 border-t border-line/70 pt-4 sm:grid-cols-2 lg:grid-cols-[10rem_1fr_1.4fr_auto] lg:items-end">
-        <label><span className="mb-1 block text-xs text-mist">Status</span>
-          <select name="status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${field} w-full capitalize`}>{(p.status === "requested" && !wasRevision ? ["requested", ...statuses] : statuses).filter((s) => s !== "revision" || wasRevision).map((s) => <option key={s}>{s}</option>)}</select>
-          {wasRevision && <input type="hidden" name="was_revision" value="1" />}</label>
+        <div><label htmlFor={`status-${p.id}`} className="mb-1 block text-xs text-mist">Status</label>
+          <Select id={`status-${p.id}`} name="status" value={status} capitalize onChange={(v) => { setStatus(v); setDirty(true); }}
+            options={(p.status === "requested" && !wasRevision ? ["requested", ...statuses] : statuses).filter((s) => s !== "revision" || wasRevision).map((s) => ({ value: s }))} />
+          {wasRevision && <input type="hidden" name="was_revision" value="1" />}</div>
         <div><span className="mb-1 block text-xs text-mist">Shoot date</span>
           {changing ? (
             <input type="datetime-local" name="shoot_at" aria-label="Shoot date" defaultValue={toEasternLocal(p.shoot_at)} className={`${field} w-full`} />

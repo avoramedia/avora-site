@@ -90,13 +90,15 @@ export async function addProject(_: unknown, form: FormData) {
   const name = String(form.get("name") ?? "").trim();
   const address = String(form.get("address") ?? "").trim();
   const pkg = String(form.get("package") ?? "").trim() || "Custom";
-  if (!name || !address) return { ok: false, message: "Name and address are required." };
+  const clientId = String(form.get("client_id") ?? "").trim();
+  if (!address) return { ok: false, message: "Add the address." };
+  if (!clientId && !name) return { ok: false, message: "Pick a client or type the new client's name." };
   if (email && !EMAIL.test(email)) return { ok: false, message: "That email doesn't look right." };
   if (demoMode) return { ok: true, message: "Added (preview mode, nothing stored)." };
   const db = supabaseAdmin();
-  const c = await findOrCreateClient(db, name, email || null);
+  const c = clientId ? (await db.from("clients").select("id, email, name").eq("id", clientId).maybeSingle()).data : await findOrCreateClient(db, name, email || null);
   if (!c) return { ok: false, message: "Couldn't create client." };
-  const folderId = await createDeliveryFolder(name, address);
+  const folderId = await createDeliveryFolder(name || (c as { name?: string }).name || "Clients", address);
   const { error } = await db.from("projects").insert({ client_id: c.id, address, package: pkg, status: "scheduled", drive_folder_id: folderId });
   if (error) return { ok: false, message: "Couldn't add project." };
   revalidatePath("/admin");

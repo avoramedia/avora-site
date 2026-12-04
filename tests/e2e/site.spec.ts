@@ -1,10 +1,16 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const pages = ["/", "/book", "/portal", "/portal/login", "/portal/projects/demo-1", "/admin"];
 
 async function noSideScroll(page: Page) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over, "page scrolls sideways").toBeLessThanOrEqual(1);
+}
+
+/** Branded dropdowns: open by label, then click the option. */
+async function pick(scope: Page | Locator, label: string, option: string | RegExp) {
+  await scope.getByLabel(label, { exact: true }).click();
+  await scope.getByRole("option", { name: option }).click();
 }
 
 for (const path of pages) {
@@ -54,7 +60,7 @@ test("a client can book a shoot end to end (preview mode)", async ({ page }) => 
   const submit = page.getByRole("button", { name: /choose a type|pick a time|confirm booking/i });
   await expect(submit).toBeDisabled();
   await page.getByText("Real Estate", { exact: true }).click();
-  await page.getByLabel("House tour", { exact: true }).selectOption("Walkthrough + Agent + Drone");
+  await pick(page, "House tour", /^Walkthrough \+ Agent \+ Drone ·/);
   await expect(page.locator("p", { hasText: /^\$475$/ })).toBeVisible();
   await expect(page.getByText(/Enter the address above/)).toBeVisible();
   await page.getByLabel("Property address").fill("123 Test Ln, Bel Air, MD");
@@ -76,7 +82,8 @@ test("every content type can be chosen, each with its own options", async ({ pag
     await page.getByText(type, { exact: true }).click();
     const sel = page.getByLabel(label, { exact: true });
     await expect(sel).toBeVisible();
-    await sel.selectOption(option);
+    await pick(page, label, new RegExp(`^${option.replace(/[+()]/g, "\\$&")} ·`));
+    await expect(sel).toContainText(option);
   }
 });
 
@@ -148,7 +155,7 @@ test("services: each option books straight into the right choice", async ({ page
   await page.getByRole("tabpanel").locator("li", { hasText: "Signature Reel + Drone" }).getByRole("link", { name: "Book" }).click();
   await expect(page).toHaveURL(/\/book/);
   await expect(page.getByRole("radio", { name: /Brand Content/ })).toBeChecked();
-  await expect(page.getByLabel("Option", { exact: true })).toHaveValue("Signature Reel + Drone");
+  await expect(page.getByLabel("Option", { exact: true })).toContainText("Signature Reel + Drone");
 });
 
 test("work films are vertical, loop silently, and unmute in place (no full screen)", async ({ page }) => {
@@ -297,7 +304,7 @@ test("a change request puts the project in Revision until Drew re-delivers", asy
   await page.goto("/admin");
   const row = page.locator("form", { hasText: "217 Steed Ln" });
   await expect(row.getByText("Revision", { exact: true })).toBeVisible();
-  await expect(row.getByLabel("Status")).toHaveValue("revision");
+  await expect(row.getByLabel("Status")).toHaveText(/revision/i);
   await expect(page.getByRole("tab", { name: /Revision/ })).toContainText("1");
   await expect(page.getByRole("tab", { name: /Requests|New requests/ })).toHaveCount(0);
   await row.getByRole("button", { name: /Revision delivered/ }).click();
@@ -318,7 +325,9 @@ test("admin can open any client's portal as they see it", async ({ page }) => {
 test("status list has no requested/cancelled; Cancel shoot asks once, then cancels", async ({ page }) => {
   await page.goto("/admin");
   const row = page.locator("form", { hasText: "14 Harbor View Ct" });
-  await expect(row.getByLabel("Status").locator("option")).toHaveText(["scheduled", "shot", "editing", "delivered"]);
+  await row.getByLabel("Status").click();
+  await expect(row.getByRole("option")).toHaveText(["scheduled", "shot", "editing", "delivered"]);
+  await page.keyboard.press("Escape");
   await row.getByRole("button", { name: "Cancel shoot" }).click();
   await row.getByRole("button", { name: "Yes, cancel" }).click();
   await expect(row.getByText("Cancelled (preview mode, nothing stored).")).toBeVisible();
@@ -337,4 +346,17 @@ test("monthly plan: Admin sets reels per month, client sees what's left this mon
   const form = page.locator("form", { has: reels });
   await form.getByRole("button", { name: "Save plan" }).click();
   await expect(form.getByRole("status")).toHaveText(/6-reel monthly plan/);
+});
+
+test("Add a project: pick a current client or add a new one, with monthly packages", async ({ page }) => {
+  await page.goto("/admin");
+  await page.getByText(/Add a project for a client/).click();
+  await pick(page, "Client", /^Jody Buck/);
+  await expect(page.getByLabel("New client's name")).toHaveCount(0);
+  await pick(page, "Package", /^Monthly reel/);
+  await page.getByLabel("Address", { exact: true }).fill("9 Test Ct");
+  await page.getByRole("button", { name: "Add project" }).click();
+  await expect(page.getByText("Added (preview mode, nothing stored).")).toBeVisible();
+  await pick(page, "Client", /New client/);
+  await expect(page.getByLabel("New client's name")).toBeVisible();
 });

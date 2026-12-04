@@ -41,11 +41,11 @@ export const brandWork = [
 ];
 
 export const clientLogos = [
-  { name: "Cummings & Co. Realtors", src: "/cummings.png" },
-  { name: "The TMA Connection", src: "/Tma.png" },
-  { name: "Manny", src: "/Manny.png" },
-  { name: "Diamond", src: "/diamond.png" },
-  { name: "Jody", src: "/jody.png" },
+  { name: "Cummings & Co. Realtors", src: "/media/logos/cummings.webp" },
+  { name: "The TMA Connection", src: "/media/logos/tma.webp" },
+  { name: "Manny", src: "/media/logos/manny.webp" },
+  { name: "Diamond", src: "/media/logos/diamond.webp" },
+  { name: "Jody", src: "/media/logos/jody.webp" },
 ];
 
 export const services = [

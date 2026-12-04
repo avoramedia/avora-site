@@ -19,7 +19,7 @@ export default function Home() {
           <div className="marquee flex w-max items-center gap-14 px-10">
             {Array.from({ length: 8 }, () => clientLogos).flat().map((l, i) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={i} src={l.src} alt={i < clientLogos.length ? l.name : ""} aria-hidden={i >= clientLogos.length || undefined} className="h-20 w-auto opacity-70 transition-opacity duration-500 hover:opacity-100 md:h-24" />
+              <img key={i} src={l.src} loading="lazy" decoding="async" alt={i < clientLogos.length ? l.name : ""} aria-hidden={i >= clientLogos.length || undefined} className="h-20 w-auto opacity-70 transition-opacity duration-500 hover:opacity-100 md:h-24" />
             ))}
           </div>
         </div>

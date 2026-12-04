@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Revision } from "@/lib/data";
 import { FilmCard } from "./FilmCard";
@@ -80,7 +80,7 @@ export function Gallery({ groups, title, projectId, notes = [], canComment = fal
                     <button key={f.id} onClick={() => setOpen(idx)} className="group relative aspect-[3/2] overflow-hidden rounded-lg bg-gradient-to-br from-coal to-line" aria-label={`Open ${f.name}`}>
                       {f.thumb && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={f.thumb} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <img src={small(f)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                       )}
                     </button>
                   );
@@ -105,26 +105,53 @@ export function Gallery({ groups, title, projectId, notes = [], canComment = fal
         </section>
       )}
 
-      {open !== null && photos[open] && createPortal(
-        <div role="dialog" aria-modal="true" aria-label={photos[open].name} className="fixed inset-0 z-[100] flex flex-col bg-ink/95 backdrop-blur" onClick={() => setOpen(null)}>
-          <div className="flex items-center justify-between px-5 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
-            <span className="truncate text-mist">{open + 1} / {photos.length} · {photos[open].name}</span>
-            <div className="flex gap-2">
-              <a href={dl(photos[open])} className="rounded-full border border-line px-4 py-2 hover:border-ivory">Download</a>
-              <button onClick={() => setOpen(null)} className="rounded-full border border-line px-4 py-2 hover:border-ivory">Close</button>
-            </div>
-          </div>
-          <div className="relative flex min-h-0 flex-1 items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
-            <button onClick={() => setOpen((open - 1 + photos.length) % photos.length)} className="absolute left-2 z-10 rounded-full bg-ink/60 px-4 py-3 md:left-6" aria-label="Previous">←</button>
-            {photos[open].src ? (
+      {open !== null && photos[open] && createPortal(<Lightbox photos={photos} index={open} setIndex={setOpen} />, document.body)}
+    </div>
+  );
+}
+
+// Screen-sized copy from Drive (a few hundred KB) instead of the full original, so flipping is quick.
+const big = (f: GalleryFile) => (f.thumb ? `${f.thumb}?w=1920` : f.src);
+const small = (f: GalleryFile) => (f.thumb ? `${f.thumb}?w=640` : "");
+
+function Lightbox({ photos, index, setIndex }: { photos: GalleryFile[]; index: number; setIndex: (i: number | null) => void }) {
+  const f = photos[index];
+  const n = photos.length;
+  const go = (d: number) => setIndex((index + d + n) % n);
+  const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const touch = useRef<number | null>(null);
+  // Warm up the photos on either side so the next tap shows instantly.
+  useEffect(() => {
+    for (const d of [1, -1, 2]) { const p = photos[(index + d + n) % n]; if (p && big(p)) { const im = new Image(); im.src = big(p); } }
+  }, [index, n, photos]);
+  const arrow = "absolute z-10 grid h-12 w-12 place-items-center rounded-full border border-ivory/15 bg-ink/70 text-lg text-ivory shadow-lg backdrop-blur transition duration-150 hover:scale-105 hover:border-ivory/50 hover:bg-ink active:scale-90 active:bg-ivory active:text-ink md:h-14 md:w-14";
+  return (
+    <div role="dialog" aria-modal="true" aria-label={f.name} className="fixed inset-0 z-[100] flex flex-col bg-ink/95 backdrop-blur" onClick={() => setIndex(null)}>
+      <div className="flex items-center justify-between px-5 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
+        <span className="truncate text-mist">{index + 1} / {n} · {f.name}</span>
+        <div className="flex gap-2">
+          {f.src && <a href={`${f.src}?download=1`} className="rounded-full border border-line px-4 py-2 transition hover:border-ivory active:scale-95">Download</a>}
+          <button onClick={() => setIndex(null)} className="rounded-full border border-line px-4 py-2 transition hover:border-ivory active:scale-95">Close</button>
+        </div>
+      </div>
+      <div className="relative flex min-h-0 flex-1 items-center justify-center p-4" onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
+        onTouchEnd={(e) => { if (touch.current === null) return; const dx = e.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
+        <button onClick={() => go(-1)} className={`${arrow} left-2 md:left-6`} aria-label="Previous">←</button>
+        {big(f) ? (
+          <div className="relative grid h-full w-full place-items-center">
+            {/* Small copy shows at once (usually already cached from the grid), the sharp one fades in over it. */}
+            {small(f) && !loaded[f.id] && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photos[open].src} alt={photos[open].name} className="max-h-full max-w-full rounded-lg object-contain" />
-            ) : <div className="aspect-[3/2] w-full max-w-4xl rounded-lg bg-gradient-to-br from-coal to-line" />}
-            <button onClick={() => setOpen((open + 1) % photos.length)} className="absolute right-2 z-10 rounded-full bg-ink/60 px-4 py-3 md:right-6" aria-label="Next">→</button>
+              <img src={small(f)} alt="" aria-hidden className="absolute max-h-full max-w-full rounded-lg object-contain blur-sm" />
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img key={f.id} src={big(f)} alt={f.name} decoding="async" onLoad={() => setLoaded((l) => ({ ...l, [f.id]: true }))}
+              className={`relative max-h-full max-w-full rounded-lg object-contain transition-opacity duration-200 ${loaded[f.id] || !small(f) ? "opacity-100" : "opacity-0"}`} />
           </div>
-        </div>,
-        document.body,
-      )}
+        ) : <div className="aspect-[3/2] w-full max-w-4xl rounded-lg bg-gradient-to-br from-coal to-line" />}
+        <button onClick={() => go(1)} className={`${arrow} right-2 md:right-6`} aria-label="Next">→</button>
+      </div>
     </div>
   );
 }

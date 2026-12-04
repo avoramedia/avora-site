@@ -35,8 +35,8 @@ export function ProjectRow({ p }: { p: Project }) {
   if (deleted?.ok) return <p role="status" className="rounded-3xl border border-dashed border-line px-5 py-4 text-sm text-mist">{p.address}: {deleted.message}</p>;
   return (
     <motion.form layout action={action} onChange={() => setDirty(true)}
-      className="group relative overflow-hidden rounded-3xl border border-line bg-coal/80 p-5 transition-colors hover:border-zinc-600 md:p-6">
-      <span aria-hidden className={`absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${t.bar} to-transparent`} />
+      className="group relative rounded-3xl border border-line bg-coal/80 p-5 focus-within:z-30 has-[[aria-expanded=true]]:z-30 transition-colors hover:border-zinc-600 md:p-6">
+      <span aria-hidden className={`absolute inset-y-0 left-0 w-1 rounded-l-3xl bg-gradient-to-b ${t.bar} to-transparent`} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <span className={`inline-flex items-center gap-2 rounded-full ${t.soft} px-3 py-1 text-xs ${t.text}`}>

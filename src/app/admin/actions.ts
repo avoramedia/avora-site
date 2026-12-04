@@ -174,7 +174,7 @@ export async function addToCalendar(id: string, _: unknown, __?: FormData) {
   if (!eventId) return { ok: false, message: lastCalendarError || "Google Calendar refused the event." };
   await db.from("projects").update({ calendar_event_id: eventId }).eq("id", id);
   revalidatePath("/admin");
-  return { ok: true, message: "Added to your calendar in red." };
+  return { ok: true, message: "Added to your calendar in red, with a reminder 1 hour before." };
 }
 
 /** Drew re-delivered after a change request: the project leaves Revision and the client gets an email. */

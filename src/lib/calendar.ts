@@ -81,13 +81,19 @@ const body = (e: EventInput) => ({
   description: e.description,
   start: { dateTime: e.start.toISOString(), timeZone: "America/New_York" },
   end: { dateTime: new Date(e.start.getTime() + e.minutes * 60_000).toISOString(), timeZone: "America/New_York" },
+  // Phone/desktop alert an hour before every shoot (Drew's ask), instead of the calendar's default.
+  reminders: { useDefault: false, overrides: [{ method: "popup", minutes: REMINDER_MIN }] },
 });
+export const REMINDER_MIN = 60;
+
+/** Link to the last event createEvent added, for the "it's on your calendar" email. */
+export let lastEventLink = "";
 
 /** Why the last createEvent failed, in Google's words, so Admin can show it. */
 export let lastCalendarError = "";
 
 export async function createEvent(e: EventInput): Promise<string | null> {
-  lastCalendarError = "";
+  lastCalendarError = ""; lastEventLink = "";
   if (!calendarEnabled()) { lastCalendarError = "GOOGLE_CALENDAR_ID isn't set in Vercel."; return null; }
   try {
     const t = await googleToken(SCOPE);
@@ -103,7 +109,9 @@ export async function createEvent(e: EventInput): Promise<string | null> {
         : `Google says (${r.status}): ${msg}`;
       return null;
     }
-    return ((await r.json()) as { id: string }).id;
+    const ev = (await r.json()) as { id: string; htmlLink?: string };
+    lastEventLink = ev.htmlLink ?? "";
+    return ev.id;
   } catch (err) { lastCalendarError = `Couldn't reach Google: ${(err as Error).message}`; return null; }
 }
 

@@ -9,6 +9,7 @@ import { toEasternLocal } from "@/lib/slots";
 import { fmtDate } from "@/components/portal/Status";
 import { field, tone } from "./look";
 import { Select } from "@/components/ui/Select";
+import { ShootPicker } from "./ShootPicker";
 
 // Requested and cancelled aren't picked by hand: requests arrive from the site, and Cancel shoot has its own button.
 const statuses = ["scheduled", "shot", "editing", "revision", "delivered"];
@@ -80,7 +81,7 @@ export function ProjectRow({ p }: { p: Project }) {
           {wasRevision && <input type="hidden" name="was_revision" value="1" />}</div>
         {monthly ? <Reels p={p} /> : <div><span className="mb-1 block text-xs text-mist">Shoot date</span>
           {changing ? (
-            <input type="datetime-local" name="shoot_at" aria-label="Shoot date" defaultValue={toEasternLocal(p.shoot_at)} className={`${field} w-full`} />
+            <ShootPicker id={`shoot-${p.id}`} current={toEasternLocal(p.shoot_at)} address={p.address} pkg={p.package} large={(p.sqft ?? 0) > 4000} onPick={() => setDirty(true)} />
           ) : (
             <p className="flex items-center gap-3 py-2 text-sm">
               <span>📅 {fmtDate(p.shoot_at)}</span>

@@ -241,9 +241,16 @@ test("admin shows the shoot date as text and only edits it after Change", async 
   await page.goto("/admin");
   const row = page.locator("form", { hasText: "14 Harbor View Ct" });
   await expect(row.getByText("Shoot date")).toBeVisible();
-  await expect(row.getByLabel("Shoot date")).toHaveCount(0);
+  await expect(row.getByRole("combobox", { name: "Shoot day" })).toHaveCount(0);
   await row.getByRole("button", { name: "Change" }).click();
-  await expect(row.getByLabel("Shoot date")).toHaveValue(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  const hidden = row.locator('input[name="shoot_at"]');
+  await expect(hidden).toHaveValue(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  await pick(row, "Shoot time", /^2:30 PM/);
+  await expect(hidden).toHaveValue(/T14:30$/);
+  await row.getByRole("combobox", { name: "Shoot day" }).click();
+  await row.getByRole("option").nth(3).click();
+  await expect(row.getByRole("link", { name: /in Google Calendar/ })).toHaveAttribute("href", /calendar\.google\.com\/calendar\/r\/day\/\d{4}\/\d{2}\/\d{2}/);
+  await expect(row.getByRole("button", { name: "Save" })).toBeVisible();
 });
 
 test("old Drive folders can be linked to a client from Admin", async ({ page }) => {

@@ -5,7 +5,7 @@ import { motion, useScroll, useTransform, useReducedMotion } from "motion/react"
 import { HeroTitle, MagnetLink } from "@/components/Effects";
 
 // Full-bleed reel that slowly pushes in and dims as you scroll away, with the headline drifting up.
-export function Hero({ reel }: { reel: string }) {
+export function Hero({ reel, light, poster }: { reel: string; light: string; poster: string }) {
   const ref = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -16,7 +16,10 @@ export function Hero({ reel }: { reel: string }) {
 
   return (
     <section ref={ref} className="relative flex min-h-[100svh] items-end overflow-hidden">
-      <motion.video src={reel} autoPlay muted loop playsInline style={{ scale }} className="absolute inset-0 h-full w-full object-cover" />
+      <motion.video autoPlay muted loop playsInline preload="auto" poster={poster} style={{ scale }} className="absolute inset-0 h-full w-full object-cover"
+        onError={(e) => { const v = e.currentTarget; if (!v.dataset.fallback) { v.dataset.fallback = "1"; v.src = reel; v.play().catch(() => {}); } }}>
+        <source src={light} type="video/mp4" />
+      </motion.video>
       <motion.div style={{ opacity: dim }} className="absolute inset-0 bg-ink" />
       <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/30" />
       <motion.div style={{ y, opacity: fade }} className="relative mx-auto w-full max-w-7xl px-5 pb-16 md:px-8 md:pb-24">

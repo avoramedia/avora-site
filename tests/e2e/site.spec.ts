@@ -64,22 +64,13 @@ test("a client can book a shoot end to end (preview mode)", async ({ page }) => 
 
 test("every content type can be chosen, each with its own options", async ({ page }) => {
   await page.goto("/book");
-  for (const [type, label, option] of [["Social Reels", "Option", "5 Reel Bundle (drone included)"], ["Monthly Content", "Plan", /Growth plan/], ["Business Video", "Option", "Try-it Video"]] as const) {
+  for (const [type, label, option] of [["Social Reels", "Option", "Signature Reel + Drone"], ["Monthly Content", "Plan", /Growth plan/], ["Brand Content", "Option", "Try-it Video (new businesses)"]] as const) {
     await page.getByText(type, { exact: true }).click();
     const sel = page.getByLabel(label, { exact: true });
     await expect(sel).toBeVisible();
     if (typeof option === "string") await sel.selectOption(option);
     else await sel.selectOption({ label: (await sel.locator("option").allTextContents()).find((t) => option.test(t))! });
   }
-});
-
-test("editing only needs no shoot time", async ({ page }) => {
-  await page.goto("/book?type=editing");
-  await expect(page.getByText("Date and time")).toHaveCount(0);
-  await page.getByLabel("Your name").fill("Test Agent");
-  await page.getByLabel("Email").fill("test@example.com");
-  await page.getByRole("button", { name: /send request/i }).click();
-  await expect(page.getByRole("heading", { name: /booked/i })).toBeVisible();
 });
 
 test("booking rejects a bad email", async ({ page }) => {
@@ -126,22 +117,31 @@ test("admin can open and save a project (preview mode)", async ({ page }) => {
 test("services: each option books straight into the right choice", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tab", { name: /Social Reels/ }).click();
-  await page.getByRole("tabpanel").locator("li", { hasText: "5 Reel Bundle" }).getByRole("link", { name: "Book" }).click();
+  await page.getByRole("tabpanel").locator("li", { hasText: "Signature Reel + Drone" }).getByRole("link", { name: "Book" }).click();
   await expect(page).toHaveURL(/\/book/);
   await expect(page.getByRole("radio", { name: /Social Reels/ })).toBeChecked();
-  await expect(page.getByLabel("Option", { exact: true })).toHaveValue("5 Reel Bundle (drone included)");
+  await expect(page.getByLabel("Option", { exact: true })).toHaveValue("Signature Reel + Drone");
 });
 
-test("work films are vertical and open a full-screen player", async ({ page }) => {
+test("work films are vertical, loop silently, and unmute in place (no full screen)", async ({ page }) => {
   await page.goto("/");
-  const card = page.getByRole("button", { name: /Play 217 Steed Ln/ });
+  const card = page.locator("article", { hasText: "217 Steed Ln" });
   const box = await card.locator("div").first().boundingBox();
   expect(box!.height / box!.width).toBeGreaterThan(1.7);
-  await card.click();
-  const dialog = page.getByRole("dialog", { name: "217 Steed Ln" });
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("dialog", { name: "5944 Tomahawk St" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  const video = card.locator("video");
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+  await card.getByRole("button", { name: /with sound/ }).click();
+  await expect(card.getByRole("button", { name: /Mute 217 Steed Ln/ })).toBeVisible();
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Turning on another film's sound mutes the first.
+  const other = page.locator("article", { hasText: "5944 Tomahawk St" });
+  await other.getByRole("button", { name: /with sound/ }).click({ force: true });
+  await expect(card.getByRole("button", { name: /with sound/ })).toBeVisible();
+});
+
+test("logo strip is wide enough to loop without a gap", async ({ page }) => {
+  await page.goto("/");
+  const w = await page.locator(".marquee").evaluate((el) => el.scrollWidth / 2);
+  expect(w).toBeGreaterThan(await page.evaluate(() => window.innerWidth));
 });

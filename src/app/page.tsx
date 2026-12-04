@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { bookingMenu, clientLogos, faqs, heroReel, optionDetails, steps, work } from "@/content/site";
+import { bookingMenu, clientLogos, faqs, heroLight, heroPoster, heroReel, optionDetails, steps, work } from "@/content/site";
 import { Reveal } from "@/components/Reveal";
 import { ChromeBackdrop, MagnetLink } from "@/components/Effects";
 import { Hero } from "@/components/motion/Hero";
@@ -10,16 +10,16 @@ import { ServicesTabs } from "@/components/motion/ServicesTabs";
 export default function Home() {
   return (
     <main>
-      <Hero reel={heroReel} />
+      <Hero reel={heroReel} light={heroLight} poster={heroPoster} />
 
       {/* LOGOS */}
       <section aria-label="Clients" className="border-y border-line py-8">
         <p className="eyebrow mb-6 text-center !text-mist">Trusted by agents and brands across Maryland</p>
         <div className="overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_15%,black_85%,transparent)]">
           <div className="marquee flex w-max items-center gap-14 px-10">
-            {[...clientLogos, ...clientLogos].map((l, i) => (
+            {Array.from({ length: 8 }, () => clientLogos).flat().map((l, i) => (
               // eslint-disable-next-line @next/next/no-img-element
-              <img key={i} src={l.src} alt={i < clientLogos.length ? l.name : ""} className="h-20 w-auto opacity-70 transition-opacity duration-500 hover:opacity-100 md:h-24" />
+              <img key={i} src={l.src} alt={i < clientLogos.length ? l.name : ""} aria-hidden={i >= clientLogos.length || undefined} className="h-20 w-auto opacity-70 transition-opacity duration-500 hover:opacity-100 md:h-24" />
             ))}
           </div>
         </div>

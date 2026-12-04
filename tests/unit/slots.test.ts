@@ -26,8 +26,19 @@ describe("booking slots", () => {
 
   it("marks booked times as taken", () => {
     const first = buildDays([], now)[0].slots.find((s) => s.open)!;
-    const again = buildDays([first.iso], now)[0].slots.find((s) => s.iso === first.iso)!;
+    const end = new Date(new Date(first.iso).getTime() + 2 * 3600_000).toISOString();
+    const again = buildDays([{ start: first.iso, end }], now)[0].slots.find((s) => s.iso === first.iso)!;
     expect(again.open).toBe(false);
+  });
+
+  it("blocks slots that overlap a Google Calendar event, and only those", () => {
+    // Busy 12:00–1:00 PM ET on Sat Dec 5: blocks 11:30 (runs into it), leaves 2:00 and 4:30 open (9:00 is inside the 24h notice window).
+    const busy = [{ start: "2026-12-05T17:00:00Z", end: "2026-12-05T18:00:00Z" }];
+    const sat = buildDays(busy, now).find((d) => d.label.startsWith("Sat"))!;
+    const open = Object.fromEntries(sat.slots.map((s) => [s.label, s.open]));
+    expect(open["11:30 AM"]).toBe(false);
+    expect(open["4:30 PM"]).toBe(true);
+    expect(open["2:00 PM"]).toBe(true);
   });
 
   it("round-trips admin shoot times in Eastern time", () => {

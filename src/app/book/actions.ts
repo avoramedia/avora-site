@@ -2,6 +2,8 @@
 import { demoMode, env } from "@/lib/config";
 import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
 import { busySlots } from "@/lib/data";
+import { overlaps } from "@/lib/slots";
+import { createEvent } from "@/lib/calendar";
 import { esc, sendEmail } from "@/lib/email";
 import { booking, bookingMenu } from "@/content/site";
 
@@ -28,8 +30,8 @@ export async function createBooking(_: BookState, form: FormData): Promise<BookS
   if (demoMode) return { ok: true, message: `Preview mode: this would book ${pkg}${address ? ` at ${address}` : ""}.` };
 
   if (when) {
-    const busy = await busySlots(new Date(when.getTime() - 60_000), new Date(when.getTime() + 60_000));
-    if (busy.length) return { ok: false, message: "That time was just taken. Pick another." };
+    const busy = await busySlots(new Date(when.getTime() - 86400_000), new Date(when.getTime() + 86400_000));
+    if (overlaps(when, busy)) return { ok: false, message: "That time was just taken. Pick another." };
   }
 
   const db = supabaseAdmin();
@@ -40,7 +42,12 @@ export async function createBooking(_: BookState, form: FormData): Promise<BookS
     if (error) return { ok: false, message: "Something went wrong. Email drew@avoramedia.co and we'll book you in." };
     clientId = data.id;
   }
+  const eventId = when ? await createEvent({
+    title: `${category.title}: ${pkg} · ${name}`, start: when, minutes: booking.shootMinutes, location: address || undefined,
+    description: [`${name} · ${email}${phone ? ` · ${phone}` : ""}`, brokerage, addOns.length ? `Add-ons: ${addOns.join(", ")}` : "", notes ? `Notes: ${notes}` : "", "Booked on avoramedia.co"].filter(Boolean).join("\n"),
+  }) : null;
   const { error } = await db.from("projects").insert({
+    calendar_event_id: eventId,
     client_id: clientId, address: address || `${category.title}: ${name}`, sqft: category.askSize ? sqftFor[size] ?? null : null,
     package: pkg, add_ons: addOns, status: "requested", shoot_at: when ? when.toISOString() : null, access_notes: notes || null,
   });

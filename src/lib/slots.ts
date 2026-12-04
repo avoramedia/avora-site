@@ -16,8 +16,15 @@ export function eastern(y: number, mo: number, d: number, hh: number, mm: number
 
 export type Day = { key: string; label: string; slots: { iso: string; label: string; open: boolean }[] };
 
-export function buildDays(busyIso: string[], now = new Date()): Day[] {
-  const busy = new Set(busyIso.map((s) => new Date(s).getTime()));
+export type Busy = { start: string; end: string };
+
+/** True if a shoot starting at `start` would overlap any busy block. */
+export function overlaps(start: Date, busy: Busy[], minutes = booking.shootMinutes) {
+  const a = start.getTime(), b = a + minutes * 60_000;
+  return busy.some((x) => new Date(x.start).getTime() < b && new Date(x.end).getTime() > a);
+}
+
+export function buildDays(busy: Busy[], now = new Date()): Day[] {
   const cutoff = now.getTime() + booking.minNoticeHours * 3600_000;
   const dayFmt = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" });
   const timeFmt = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
@@ -31,7 +38,7 @@ export function buildDays(busyIso: string[], now = new Date()): Day[] {
     const slots = booking.startTimes.map((t) => {
       const [hh, mm] = t.split(":").map(Number);
       const when = eastern(y, m - 1, d, hh, mm);
-      return { iso: when.toISOString(), label: timeFmt.format(when), open: when.getTime() > cutoff && !busy.has(when.getTime()) };
+      return { iso: when.toISOString(), label: timeFmt.format(when), open: when.getTime() > cutoff && !overlaps(when, busy) };
     });
     if (slots.some((s) => s.open)) out.push({ key: `${y}-${m}-${d}`, label: dayFmt.format(eastern(y, m - 1, d, 12, 0)), slots });
   }

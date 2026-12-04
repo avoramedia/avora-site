@@ -7,7 +7,7 @@
   --color-line: #232325;
   --color-ivory: #ffffff;
   --color-mist: #a1a1a6;
-  --color-silver: #c8cbd1;
+  --color-silver: #d9d9dc;
   --font-sans: var(--font-inter);
   --font-display: var(--font-display);
 }
@@ -17,18 +17,13 @@ body { background: var(--color-ink); color: var(--color-ivory); }
 
 .eyebrow { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: var(--color-silver); }
 .display { font-family: var(--font-display); font-weight: 900; text-transform: uppercase; letter-spacing: -0.035em; line-height: 0.9; }
-.display em, .chrome {
-  font-style: italic;
-  background: linear-gradient(180deg, #ffffff 0%, #e9ebee 30%, #9a9ea6 52%, #5f636b 58%, #d4d7dc 80%, #ffffff 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  padding-right: 0.08em; /* keeps the italic overhang from clipping */
-}
+.display em, .chrome { font-style: italic; color: var(--color-ivory); padding-right: 0.06em; }
 
 .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.9s cubic-bezier(.2,.7,.2,1), transform 0.9s cubic-bezier(.2,.7,.2,1); }
 .reveal.in { opacity: 1; transform: none; }
 
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.marquee { animation: marquee 40s linear infinite; }
+.marquee { animation: marquee 60s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
@@ -36,13 +31,8 @@ body { background: var(--color-ink); color: var(--color-ivory); }
   html { scroll-behavior: auto; }
 }
 
-/* Chrome finish applied per letter when the headline animates in */
-.chrome-words .inline-block {
-  font-style: italic;
-  background: linear-gradient(180deg, #ffffff 0%, #e9ebee 30%, #9a9ea6 52%, #5f636b 58%, #d4d7dc 80%, #ffffff 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  padding-right: 0.04em;
-}
+/* Headline accent words: clean white italic */
+.chrome-words .inline-block { font-style: italic; padding-right: 0.03em; }
 
 /* Lenis */
 html.lenis, html.lenis body { height: auto; }
@@ -59,7 +49,7 @@ a, button, summary, label { -webkit-tap-highlight-color: transparent; }
 .press:hover { transform: translateY(-2px); }
 .press:active { transform: translateY(0) scale(.96); transition-duration: .1s; }
 .shine { position: relative; overflow: hidden; isolation: isolate; }
-.shine::after { content: ""; position: absolute; inset: -2px; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(160,165,175,.55) 50%, transparent 70%); transform: translateX(-120%); transition: transform .9s cubic-bezier(.2,.7,.2,1); }
+.shine::after { content: ""; position: absolute; inset: -2px; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(0,0,0,.12) 50%, transparent 70%); transform: translateX(-120%); transition: transform .9s cubic-bezier(.2,.7,.2,1); }
 .shine:hover::after { transform: translateX(120%); }
 .shine:hover { box-shadow: 0 10px 40px -10px rgba(255,255,255,.35); }
 

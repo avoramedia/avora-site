@@ -23,6 +23,7 @@ create table public.projects (
   shoot_at timestamptz,
   access_notes text,
   drive_folder_id text,           -- Google Drive folder holding this listing's finals
+  calendar_event_id text,         -- matching event on Drew's Google Calendar
   delivered_at timestamptz,
   created_at timestamptz not null default now()
 );

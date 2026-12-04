@@ -13,6 +13,10 @@ export const brand = {
 // Temporary: current videos are hosted on Dropbox. They move to R2 / Drive-backed hosting at launch.
 const dbx = (path: string) => `https://www.dropbox.com/scl/fi/${path}&raw=1`;
 
+// Light web copies live in /public/media (made with ffmpeg from the 4K masters). Dropbox is the fallback.
+export const media = (slug: string) => ({ full: `/media/${slug}.mp4`, loop: `/media/${slug}-loop.mp4`, poster: `/media/${slug}.jpg` });
+export const heroPoster = "/media/hero-reel.jpg";
+export const heroLight = "/media/hero-reel.mp4";
 export const heroReel = dbx("k0iq9kz5kbmbmjbseq03o/bezr-show-real-HD-1080p.mp4?rlkey=i99q3sg0p5nm9us4pr4pvd0ds&st=6e5dm2fr");
 
 export type Listing = {
@@ -32,8 +36,8 @@ export const listings: Listing[] = [
 ];
 
 export const brandWork = [
-  { title: "Bagel Works Spotlight", kind: "Business spotlight", video: dbx("z2kiw1dmfcxama5x3wspm/Bagel-Works-Spotlight.mp4?rlkey=0re10jpt0tvjv52olj75qglv3&st=7jtwlqrl") },
-  { title: "Armor", kind: "Brand film", video: dbx("xneijjk7c7y1r619icnlf/armor.mp4?rlkey=c6hjoqh0264vu4a4b5hig5qcd&st=4qis8pqe") },
+  { title: "Bagel Works Spotlight", kind: "Brand content", video: dbx("z2kiw1dmfcxama5x3wspm/Bagel-Works-Spotlight.mp4?rlkey=0re10jpt0tvjv52olj75qglv3&st=7jtwlqrl") },
+  { title: "Armor", kind: "Event", video: dbx("xneijjk7c7y1r619icnlf/armor.mp4?rlkey=c6hjoqh0264vu4a4b5hig5qcd&st=4qis8pqe") },
 ];
 
 export const clientLogos = [
@@ -49,8 +53,7 @@ export const services = [
   { title: "Signature Reels", body: "Vertical reels built for Instagram and TikTok, for listings, agents and businesses. Drone available.", from: "$325" },
   { title: "Monthly Content Plans", body: "A steady stream of reels every month for agents and businesses, with a quarterly brand video on Pro.", from: "$750/mo" },
   { title: "Agent on Camera", body: "Put yourself in the tour. Intros and walk-and-talks that build your personal brand with every listing.", from: "$400" },
-  { title: "Business Videos", body: "New to working with us? Start with a try-it video, credited to your first month if you sign up for a plan.", from: "$250" },
-  { title: "Editing Only", body: "Send your own footage and get back a polished edit, up to 60 seconds.", from: "$100" },
+  { title: "Brand Content", body: "Content and commercials for local businesses. Start with a try-it video, credited to your first month on a plan.", from: "$250" },
 ];
 
 export type Pkg = { name: string; price: string; tagline: string; items: string[]; featured?: boolean };
@@ -66,10 +69,7 @@ export const largeHomeFee = { threshold: "4,000 sq ft", price: "+$75" };
 
 export const singleVideos = [
   { name: "Signature Reel", price: "$325", note: "+$100 with drone" },
-  { name: "3 Reel Bundle", price: "$850", note: "Drone included" },
-  { name: "5 Reel Bundle", price: "$1,350", note: "Drone included" },
   { name: "Try-it Video (new businesses)", price: "$250", note: "Credited to your first month if you sign up for a plan" },
-  { name: "Editing Only", price: "$100", note: "Your footage, up to 60 seconds" },
 ];
 
 export const monthlyPlans = [
@@ -100,6 +100,7 @@ export const faqs = [
 export const booking = {
   daysAhead: 21,
   minNoticeHours: 24,
+  shootMinutes: 120, // how long a shoot blocks your calendar
   workDays: [1, 2, 3, 4, 5, 6], // Mon–Sat
   startTimes: ["09:00", "11:30", "14:00", "16:30"],
   addOns: [] as string[],
@@ -113,27 +114,24 @@ export type BookCategory = { key: string; title: string; blurb: string; needsSho
 export const bookingMenu: BookCategory[] = [
   { key: "real-estate", title: "Real Estate", blurb: "Cinematic house tours, with drone and agent on camera options.", needsShoot: true, askSize: true,
     options: packages.map((p) => ({ name: p.name, price: p.price })), note: `Homes over ${largeHomeFee.threshold} add ${largeHomeFee.price.replace("+", "")}.` },
-  { key: "reels", title: "Social Reels", blurb: "Vertical reels for agents and businesses, single or bundled.", needsShoot: true,
+  { key: "reels", title: "Social Reels", blurb: "Vertical reels for agents and businesses, made for Instagram and TikTok.", needsShoot: true,
     options: [
       { name: "Signature Reel", price: "$325" },
       { name: "Signature Reel + Drone", price: "$425" },
-      { name: "3 Reel Bundle (drone included)", price: "$850" },
-      { name: "5 Reel Bundle (drone included)", price: "$1,350" },
     ] },
   { key: "plans", title: "Monthly Content", blurb: "Reels every month for agents and businesses. 3-month minimum.", needsShoot: true,
     options: monthlyPlans.map((p) => ({ name: `${p.name} plan: ${p.items.join(" + ")}`, price: `${p.price}${p.per}` })), note: "Pick a time for your first shoot. We'll plan the rest of the month together." },
-  { key: "business", title: "Business Video", blurb: "New business? Start with a try-it video.", needsShoot: true,
-    options: [{ name: "Try-it Video", price: "$250" }], note: "Credited to your first month if you sign up for a plan." },
-  { key: "editing", title: "Editing Only", blurb: "Send your footage, get a polished edit back.", needsShoot: false,
-    options: [{ name: "Editing Only (up to 60 sec)", price: "$100" }], note: "No shoot needed. We'll send you an upload link." },
+  { key: "brand", title: "Brand Content", blurb: "Content and commercials for local businesses. New clients start with a try-it video.", needsShoot: true,
+    options: [{ name: "Try-it Video (new businesses)", price: "$250" }], note: "Credited to your first month if you sign up for a monthly plan." },
 ];
 
 export const bookableNames = bookingMenu.flatMap((c) => c.options.map((o) => o.name));
 
 // Portfolio, all vertical 9:16 films (2160x3840). Replace Dropbox links with web-sized copies before launch.
+const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 export const work = [
-  ...listings.map((l) => ({ title: l.address, subtitle: l.agent ? `Listed by ${l.agent}` : "", tag: "House tour", video: l.video })),
-  ...brandWork.map((b) => ({ title: b.title, subtitle: "", tag: b.kind, video: b.video })),
+  ...listings.map((l) => ({ title: l.address, subtitle: l.agent ? `Listed by ${l.agent}` : "", tag: "House tour", video: l.video, ...media(slug(l.address)) })),
+  ...brandWork.map((b) => ({ title: b.title, subtitle: "", tag: b.kind, video: b.video, ...media(slug(b.title)) })),
 ];
 
 // Short descriptions shown under each bookable option.

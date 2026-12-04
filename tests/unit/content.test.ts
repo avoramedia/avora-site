@@ -10,11 +10,12 @@ describe("price sheet", () => {
     expect(largeHomeFee.price).toBe("+$75");
   });
   it("single videos and plans", () => {
-    expect(singleVideos.map((v) => v.price)).toEqual(["$325", "$850", "$1,350", "$250", "$100"]);
+    expect(singleVideos.map((v) => v.price)).toEqual(["$325", "$250"]);
     expect(monthlyPlans.map((p) => p.price)).toEqual(["$750", "$1,350", "$2,100"]);
   });
   it("booking menu offers every content type, with house tours under Real Estate", () => {
-    expect(bookingMenu.map((c) => c.title)).toEqual(["Real Estate", "Social Reels", "Monthly Content", "Business Video", "Editing Only"]);
+    expect(bookingMenu.map((c) => c.title)).toEqual(["Real Estate", "Social Reels", "Monthly Content", "Brand Content"]);
+    expect(JSON.stringify(bookingMenu)).not.toMatch(/Bundle|Editing/);
     expect(bookingMenu[0].options.map((o) => o.price)).toEqual(["$300", "$400", "$400", "$475"]);
   });
   it("no placeholder prices left", () => {

@@ -6,6 +6,7 @@ export const env = {
   adminEmails: (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   saEmail: process.env.GOOGLE_SA_EMAIL ?? "",
   saKey: (process.env.GOOGLE_SA_PRIVATE_KEY ?? "").replace(/\\n/g, "\n"),
+  calendarId: process.env.GOOGLE_CALENDAR_ID ?? "",
   resendKey: process.env.RESEND_API_KEY ?? "",
   notifyEmail: process.env.NOTIFY_EMAIL ?? "",
 };

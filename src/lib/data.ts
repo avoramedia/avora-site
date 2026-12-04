@@ -2,14 +2,16 @@ import "server-only";
 import { demoMode, env } from "@/lib/config";
 import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
 import { getFile, listFolder, type DriveFile } from "@/lib/drive";
-import { listings } from "@/content/site";
+import { booking, listings } from "@/content/site";
+import { calendarBusy } from "@/lib/calendar";
+import type { Busy } from "@/lib/slots";
 
 export type Status = "requested" | "scheduled" | "shot" | "editing" | "delivered" | "cancelled";
 export type Client = { id: string; email: string; name: string; phone: string | null; brokerage: string | null };
 export type Project = {
   id: string; client_id: string; address: string; sqft: number | null; package: string; add_ons: string[];
   status: Status; shoot_at: string | null; access_notes: string | null; drive_folder_id: string | null;
-  delivered_at: string | null; created_at: string; clients?: Client;
+  delivered_at: string | null; created_at: string; calendar_event_id?: string | null; clients?: Client;
 };
 export type Viewer = { email: string; name: string; isAdmin: boolean; client: Client | null };
 
@@ -79,10 +81,14 @@ export async function allProjects(): Promise<Project[]> {
   return (data as Project[]) ?? [];
 }
 
-export async function busySlots(from: Date, to: Date): Promise<string[]> {
-  if (demoMode) return demoProjects.filter((p) => p.shoot_at).map((p) => p.shoot_at!);
-  const { data } = await supabaseAdmin().from("projects").select("shoot_at").gte("shoot_at", from.toISOString()).lte("shoot_at", to.toISOString()).neq("status", "cancelled");
-  return (data ?? []).map((r: { shoot_at: string }) => r.shoot_at);
+/** Busy blocks from booked shoots plus Drew's Google Calendar. */
+export async function busySlots(from: Date, to: Date): Promise<Busy[]> {
+  const block = (iso: string): Busy => ({ start: iso, end: new Date(new Date(iso).getTime() + booking.shootMinutes * 60_000).toISOString() });
+  const google = calendarBusy(from, to);
+  if (demoMode) return [...demoProjects.filter((p) => p.shoot_at).map((p) => block(p.shoot_at!)), ...(await google)];
+  const pad = booking.shootMinutes * 60_000;
+  const { data } = await supabaseAdmin().from("projects").select("shoot_at").gte("shoot_at", new Date(from.getTime() - pad).toISOString()).lte("shoot_at", to.toISOString()).neq("status", "cancelled").not("shoot_at", "is", null);
+  return [...(data ?? []).map((r: { shoot_at: string }) => block(r.shoot_at)), ...(await google)];
 }
 
 /** Project the current viewer may access: their own, or any project for admins. */

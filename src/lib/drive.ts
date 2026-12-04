@@ -14,7 +14,7 @@ export type DriveFile = {
   parents?: string[];
 };
 
-let cached: { token: string; exp: number } | null = null;
+const cache = new Map<string, { token: string; exp: number }>();
 
 const b64url = (buf: ArrayBuffer | Uint8Array | string) => {
   const bytes = typeof buf === "string" ? new TextEncoder().encode(buf) : new Uint8Array(buf as ArrayBuffer);
@@ -23,13 +23,15 @@ const b64url = (buf: ArrayBuffer | Uint8Array | string) => {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 };
 
-async function token(): Promise<string> {
-  if (cached && cached.exp > Date.now() + 60_000) return cached.token;
+/** OAuth access token for the service account. Shared with the Calendar helper. */
+export async function googleToken(scope = "https://www.googleapis.com/auth/drive.readonly"): Promise<string> {
+  const hit = cache.get(scope);
+  if (hit && hit.exp > Date.now() + 60_000) return hit.token;
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = b64url(JSON.stringify({
     iss: env.saEmail,
-    scope: "https://www.googleapis.com/auth/drive.readonly",
+    scope,
     aud: "https://oauth2.googleapis.com/token",
     iat: now,
     exp: now + 3600,
@@ -43,9 +45,9 @@ async function token(): Promise<string> {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${header}.${claim}.${b64url(sig)}` }),
   });
-  if (!res.ok) throw new Error(`Drive auth failed: ${res.status}`);
+  if (!res.ok) throw new Error(`Google auth failed: ${res.status}`);
   const j = (await res.json()) as { access_token: string; expires_in: number };
-  cached = { token: j.access_token, exp: Date.now() + j.expires_in * 1000 };
+  cache.set(scope, { token: j.access_token, exp: Date.now() + j.expires_in * 1000 });
   return j.access_token;
 }
 
@@ -53,7 +55,7 @@ const FIELDS = "id,name,mimeType,size,thumbnailLink,videoMediaMetadata,imageMedi
 
 /** Lists files in a folder, including one level of subfolders (e.g. "Photos", "Video", "Social"). */
 export async function listFolder(folderId: string): Promise<{ folder: string; files: DriveFile[] }[]> {
-  const t = await token();
+  const t = await googleToken();
   const q = async (parent: string) => {
     const out: DriveFile[] = [];
     let pageToken = "";
@@ -86,7 +88,7 @@ export async function listFolder(folderId: string): Promise<{ folder: string; fi
 }
 
 export async function getFile(fileId: string): Promise<DriveFile> {
-  const t = await token();
+  const t = await googleToken();
   const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${FIELDS}&supportsAllDrives=true`, { headers: { authorization: `Bearer ${t}` } });
   if (!r.ok) throw new Error(`Drive get failed: ${r.status}`);
   return r.json();
@@ -94,7 +96,7 @@ export async function getFile(fileId: string): Promise<DriveFile> {
 
 /** Streams a file's bytes, passing through Range so videos can seek. */
 export async function streamFile(fileId: string, range?: string | null) {
-  const t = await token();
+  const t = await googleToken();
   const headers: Record<string, string> = { authorization: `Bearer ${t}` };
   if (range) headers.range = range;
   return fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers });
@@ -102,7 +104,7 @@ export async function streamFile(fileId: string, range?: string | null) {
 
 /** Fetches a Drive thumbnail at a given width (Drive's thumbnailLink accepts =s<size>). */
 export async function thumbnail(link: string, width = 800) {
-  const t = await token();
+  const t = await googleToken();
   return fetch(link.replace(/=s\d+$/, `=s${width}`), { headers: { authorization: `Bearer ${t}` } });
 }
 

@@ -6,6 +6,8 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { folderIdFrom, listFolder } from "@/lib/drive";
 import { esc, sendEmail } from "@/lib/email";
 import { fromEasternLocal } from "@/lib/slots";
+import { deleteEvent, moveEvent } from "@/lib/calendar";
+import { booking } from "@/content/site";
 
 const STATUSES: Status[] = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
 
@@ -31,7 +33,7 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   }
 
   const db = supabaseAdmin();
-  const { data: before } = await db.from("projects").select("status, address, clients(email, name)").eq("id", id).single();
+  const { data: before } = await db.from("projects").select("status, address, package, shoot_at, calendar_event_id, clients(email, name)").eq("id", id).single();
   const patch: Record<string, unknown> = { status, drive_folder_id: folder };
   const shoot = shootLocal ? fromEasternLocal(shootLocal) : null;
   if (shoot) patch.shoot_at = shoot.toISOString();
@@ -40,6 +42,12 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   if (error) return { ok: false, message: "Save failed." };
 
   const client = (before?.clients as unknown as { email: string; name: string } | null) ?? null;
+  // Keep Drew's Google Calendar in step with time changes and cancellations.
+  if (before?.calendar_event_id) {
+    if (status === "cancelled") await deleteEvent(before.calendar_event_id);
+    else if (shoot && shoot.toISOString() !== new Date(before.shoot_at ?? 0).toISOString())
+      await moveEvent(before.calendar_event_id, { title: `${before.package} · ${client?.name ?? ""}`, start: shoot, minutes: booking.shootMinutes, location: before.address });
+  }
   if (client && status === "delivered" && before?.status !== "delivered") {
     await sendEmail(client.email, `Your files are ready: ${before!.address}`,
       `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">View and download in your portal</a></p><p>Avora Media</p>`);

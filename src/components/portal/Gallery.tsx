@@ -139,15 +139,15 @@ function Lightbox({ photos, index, setIndex }: { photos: GalleryFile[]; index: n
         onTouchEnd={(e) => { if (touch.current === null) return; const dx = e.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
         <button onClick={() => go(-1)} className={`${arrow} left-2 md:left-6`} aria-label="Previous">←</button>
         {big(f) ? (
-          <div className="relative grid h-full w-full place-items-center">
+          <div className="absolute inset-4 md:inset-x-24">
             {/* Small copy shows at once (usually already cached from the grid), the sharp one fades in over it. */}
             {small(f) && !loaded[f.id] && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={small(f)} alt="" aria-hidden className="absolute max-h-full max-w-full rounded-lg object-contain blur-sm" />
+              <img src={small(f)} alt="" aria-hidden className="absolute inset-0 h-full w-full object-contain blur-sm" />
             )}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img key={f.id} src={big(f)} alt={f.name} decoding="async" onLoad={() => setLoaded((l) => ({ ...l, [f.id]: true }))}
-              className={`relative max-h-full max-w-full rounded-lg object-contain transition-opacity duration-200 ${loaded[f.id] || !small(f) ? "opacity-100" : "opacity-0"}`} />
+              className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ${loaded[f.id] || !small(f) ? "opacity-100" : "opacity-0"}`} />
           </div>
         ) : <div className="aspect-[3/2] w-full max-w-4xl rounded-lg bg-gradient-to-br from-coal to-line" />}
         <button onClick={() => go(1)} className={`${arrow} right-2 md:right-6`} aria-label="Next">→</button>

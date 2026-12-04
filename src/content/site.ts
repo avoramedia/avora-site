@@ -37,7 +37,7 @@ export const listings: Listing[] = [
 
 export const brandWork = [
   { title: "Bagel Works Spotlight", kind: "Brand content", video: dbx("z2kiw1dmfcxama5x3wspm/Bagel-Works-Spotlight.mp4?rlkey=0re10jpt0tvjv52olj75qglv3&st=7jtwlqrl") },
-  { title: "Armor Mania Metal Fest", file: "armor", kind: "Event", video: dbx("xneijjk7c7y1r619icnlf/armor.mp4?rlkey=c6hjoqh0264vu4a4b5hig5qcd&st=4qis8pqe") },
+  { title: "Armor Mania Metal Fest", file: "armor", sub: "For Armored AF Foundation", kind: "Event", video: dbx("xneijjk7c7y1r619icnlf/armor.mp4?rlkey=c6hjoqh0264vu4a4b5hig5qcd&st=4qis8pqe") },
 ];
 
 export const clientLogos = [
@@ -143,7 +143,7 @@ export const bookableNames = bookingMenu.flatMap((c) => c.options.map((o) => o.n
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 export const work = [
   ...listings.map((l) => ({ title: l.address, subtitle: l.agent ? `Listed by ${l.agent}` : "", tag: "House tour", video: l.video, ...media(slug(l.address)) })),
-  ...brandWork.map((b) => ({ title: b.title, subtitle: "", tag: b.kind, video: b.video, ...media((b as { file?: string }).file ?? slug(b.title)) })),
+  ...brandWork.map((b) => ({ title: b.title, subtitle: (b as { sub?: string }).sub ?? "", tag: b.kind, video: b.video, ...media((b as { file?: string }).file ?? slug(b.title)) })),
 ];
 
 // Short descriptions shown under each bookable option.

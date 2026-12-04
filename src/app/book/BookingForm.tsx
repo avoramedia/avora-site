@@ -2,6 +2,7 @@
 import { useActionState, useState } from "react";
 import { createBooking } from "./actions";
 import { DatePicker } from "./DatePicker";
+import { AddToCalendar } from "./AddToCalendar";
 import type { Day } from "@/lib/slots";
 import type { BookCategory } from "@/content/site";
 
@@ -24,8 +25,9 @@ export function BookingForm({ menu, days, initialType, initialOption, sizes }: {
   if (state?.ok) {
     return (
       <div className="mt-12 rounded-2xl border border-silver/50 bg-coal p-8 md:p-12">
-        <h2 className="display text-4xl md:text-5xl">You&apos;re <em>booked.</em></h2>
+        <h2 className="display text-4xl md:text-5xl">{state.event ? <>You&apos;re <em>booked.</em></> : <>Request <em>sent.</em></>}</h2>
         <p className="mt-4 max-w-xl text-ivory/80">{state.message}</p>
+        {state.event && <AddToCalendar e={state.event} />}
       </div>
     );
   }

@@ -1,18 +1,21 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getViewer, projectForViewer, projectFiles, revisionsFor, type Revision } from "@/lib/data";
+import { getViewer, projectForViewer, projectFiles, revisionsFor } from "@/lib/data";
 import { demoMode } from "@/lib/config";
 import { StatusTrack, fmtDate } from "@/components/portal/Status";
 import { Gallery, type GalleryGroup } from "@/components/portal/Gallery";
 import { RevisionForm } from "@/components/portal/RevisionForm";
+import { RevisionList } from "@/components/portal/RevisionList";
 import { listings } from "@/content/site";
 
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ as?: string }> }) {
   await connection();
   const { id } = await params;
-  const viewer = await getViewer();
-  if (!viewer) redirect("/portal/login");
+  const signedIn = await getViewer();
+  if (!signedIn) redirect("/portal/login");
+  // Preview mode only: ?as=client shows the page the way a client sees it.
+  const viewer = demoMode && (await searchParams).as === "client" ? { ...signedIn, isAdmin: false } : signedIn;
   const p = await projectForViewer(id); // clients see their own; admins see any
   if (!p) notFound();
   const revisions = await revisionsFor(p.id, viewer.isAdmin);
@@ -52,7 +55,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         ) : filesError ? (
           <p className="rounded-2xl border border-line p-8 text-mist">We couldn&apos;t load your files right now. Refresh in a moment, or email drew@avoramedia.co.</p>
         ) : (
-          <Gallery groups={groups} title={p.address} />
+          <Gallery groups={groups} title={p.address} projectId={p.id} notes={revisions} canComment={!viewer.isAdmin} />
         )}
       </section>
 
@@ -64,7 +67,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       ) : p.status === "delivered" && (
         <section className="mt-20 max-w-2xl">
           <h2 className="text-xl">Need a change?</h2>
-          <p className="mt-2 text-mist">Each film includes one round of revisions. Tell us what to adjust, with timestamps if you can.</p>
+          <p className="mt-2 text-mist">Each film includes one round of revisions. Easiest way: pause a film where you want a change and tap <b className="text-ivory">Add a note</b>. Your note is pinned to that moment. For anything general, write it here.</p>
           <RevisionForm projectId={p.id} />
           {revisions.length > 0 && <><h3 className="mt-10 text-sm text-mist">Your requests</h3><RevisionList items={revisions} /></>}
         </section>
@@ -73,15 +76,3 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   );
 }
 
-function RevisionList({ items }: { items: Revision[] }) {
-  return (
-    <ul className="mt-4 space-y-3">
-      {items.map((r) => (
-        <li key={r.id} className="rounded-2xl border border-line bg-coal p-5">
-          <p className="text-xs text-mist">{new Date(r.created_at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })}</p>
-          <p className="mt-2 whitespace-pre-wrap">{r.body}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}

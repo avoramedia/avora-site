@@ -65,6 +65,9 @@ test("a client can book a shoot end to end (preview mode)", async ({ page }) => 
   await expect(submit).toBeEnabled();
   await submit.click();
   await expect(page.getByRole("heading", { name: /booked/i })).toBeVisible();
+  const g = page.getByRole("link", { name: "Add to Google Calendar" });
+  await expect(g).toHaveAttribute("href", /calendar\.google\.com\/calendar\/render\?action=TEMPLATE.*dates=\d{8}T\d{6}Z%2F\d{8}T\d{6}Z/);
+  await expect(page.getByRole("link", { name: /Apple \/ Outlook/ })).toHaveAttribute("href", /^data:text\/calendar/);
 });
 
 test("every content type can be chosen, each with its own options", async ({ page }) => {
@@ -142,6 +145,10 @@ test("work films are vertical, loop silently, and unmute in place (no full scree
   expect(box!.height / box!.width).toBeGreaterThan(1.7);
   const video = card.locator("video");
   expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+  // Bring the films on screen and let smooth scrolling settle (sound turns off when a film leaves the screen).
+  await page.evaluate(() => document.getElementById("work")?.scrollIntoView());
+  await expect(card).toBeInViewport();
+  await page.waitForTimeout(1200);
   await card.getByRole("button", { name: /with sound/ }).click();
   await expect(card.getByRole("button", { name: /Mute 217 Steed Ln/ })).toBeVisible();
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
@@ -177,6 +184,35 @@ test("admin sees the client's change requests on a project, not the request form
   await expect(page.getByRole("link", { name: "1 change request" })).toBeVisible();
   await page.goto("/portal/projects/demo-1");
   await expect(page.getByRole("heading", { name: /Change requests · 1/ })).toBeVisible();
-  await expect(page.getByText("At 0:42, swap the kitchen shot")).toBeVisible();
+  await expect(page.getByText("Swap the kitchen shot for the wider angle.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play from 0:42" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Add a note/ })).toHaveCount(0);
   await expect(page.getByText("Need a change?")).toHaveCount(0);
+});
+
+test("clients can pause a film and pin a note to that moment", async ({ page }) => {
+  await page.goto("/portal/projects/demo-1?as=client");
+  await expect(page.getByText("Need a change?")).toBeVisible();
+  const film = page.locator("figure", { hasText: "Listing Film 16x9" });
+  await film.getByRole("button", { name: /Add a note at \d+:\d{2}/ }).click();
+  const box = film.getByRole("textbox");
+  await expect(box).toBeFocused();
+  await box.fill("Brighten this shot a little");
+  await film.getByRole("button", { name: "Save note" }).click();
+  await expect(film.getByRole("status")).toHaveText("Note added (demo).");
+  await expect(film.getByRole("textbox")).toHaveCount(0);
+});
+
+test("recent work moves with arrow buttons, not page scrolling", async ({ page }) => {
+  await page.goto("/");
+  const rail = page.locator("#work div.snap-x");
+  await page.evaluate(() => document.getElementById("work")?.scrollIntoView());
+  const before = await rail.evaluate((el) => el.scrollLeft);
+  await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(600);
+  expect(await rail.evaluate((el) => el.scrollLeft)).toBe(before);
+  const next = page.getByRole("button", { name: "More films" }).locator("visible=true");
+  await next.click();
+  await expect.poll(() => rail.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before + 100);
+  await expect(page.getByRole("button", { name: "Previous films" }).locator("visible=true")).toBeEnabled();
 });

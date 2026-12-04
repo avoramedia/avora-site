@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import type { Revision } from "@/lib/data";
+import { FilmCard } from "./FilmCard";
 
 export type GalleryFile = { id: string; name: string; mimeType: string; size: number; src: string; thumb: string };
 export type GalleryGroup = { folder: string; files: GalleryFile[] };
@@ -8,7 +10,7 @@ export type GalleryGroup = { folder: string; files: GalleryFile[] };
 const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
 const dl = (f: GalleryFile) => (f.src ? `${f.src}?download=1` : undefined);
 
-export function Gallery({ groups, title }: { groups: GalleryGroup[]; title: string }) {
+export function Gallery({ groups, title, projectId, notes = [], canComment = false }: { groups: GalleryGroup[]; title: string; projectId: string; notes?: Revision[]; canComment?: boolean }) {
   const videos = groups.flatMap((g) => g.files.filter((f) => f.mimeType.startsWith("video/")));
   const photoGroups = groups.map((g) => ({ ...g, files: g.files.filter((f) => f.mimeType.startsWith("image/")) })).filter((g) => g.files.length);
   const others = groups.flatMap((g) => g.files.filter((f) => !f.mimeType.startsWith("video/") && !f.mimeType.startsWith("image/")));
@@ -57,20 +59,7 @@ export function Gallery({ groups, title }: { groups: GalleryGroup[]; title: stri
         <section>
           <h2 className="eyebrow">Films</h2>
           <div className="mt-6 grid gap-8 md:grid-cols-2">
-            {videos.map((v) => {
-              const vertical = /9x16|vertical|reel|short/i.test(v.name);
-              return (
-                <figure key={v.id} className={vertical ? "md:max-w-xs" : "md:col-span-2"}>
-                  <div className={`overflow-hidden rounded-2xl bg-coal ${vertical ? "aspect-[9/16]" : "aspect-video"}`}>
-                    {v.src ? <video src={v.src} controls playsInline preload="metadata" className="h-full w-full object-contain" /> : null}
-                  </div>
-                  <figcaption className="mt-3 flex items-center justify-between gap-4 text-sm">
-                    <span className="truncate">{v.name}</span>
-                    <a href={dl(v)} className="shrink-0 rounded-full border border-line px-4 py-2 hover:border-ivory">Download · {mb(v.size)}</a>
-                  </figcaption>
-                </figure>
-              );
-            })}
+            {videos.map((v) => <FilmCard key={v.id} v={v} projectId={projectId} notes={notes} canComment={canComment} />)}
           </div>
         </section>
       )}

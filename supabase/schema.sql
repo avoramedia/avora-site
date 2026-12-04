@@ -81,3 +81,9 @@ end $$;
 revoke execute on function public.link_user_on_client_insert() from public, anon, authenticated;
 create trigger link_user_on_client_insert before insert on public.clients
 for each row execute function public.link_user_on_client_insert();
+
+-- Notes left while watching a film: which file and where in it.
+alter table public.revision_requests
+  add column file_id text,
+  add column file_name text,
+  add column at_seconds numeric check (at_seconds is null or at_seconds >= 0);

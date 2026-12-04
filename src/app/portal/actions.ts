@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { esc, sendEmail } from "@/lib/email";
+import { clock } from "@/components/portal/clock";
 import { demoMode, env } from "@/lib/config";
 import { supabaseUser } from "@/lib/supabase/server";
 import { getViewer, myProject } from "@/lib/data";
@@ -57,4 +58,20 @@ export async function requestRevision(projectId: string, _: unknown, form: FormD
   await sendEmail(env.notifyEmail, `Change request: ${p.address}`, `<p>${esc(body).replace(/\n/g, "<br>")}</p><p><a href="${env.siteUrl}/portal/projects/${p.id}">Open the project</a></p>`);
   revalidatePath(`/portal/projects/${p.id}`);
   return { ok: true, message: "Sent. Drew will follow up shortly." };
+}
+
+/** A note left while watching a film, pinned to a moment in it. */
+export async function addTimedNote(projectId: string, fileId: string, fileName: string, atSeconds: number, body: string) {
+  body = body.trim();
+  if (body.length < 2) return { ok: false, message: "Write what you'd like changed." };
+  if (!Number.isFinite(atSeconds) || atSeconds < 0) return { ok: false, message: "Couldn't read the video time." };
+  if (demoMode) return { ok: true, message: "Note added (demo)." };
+  const p = await myProject(projectId);
+  if (!p) return { ok: false, message: "Project not found." };
+  const at = Math.round(atSeconds * 10) / 10;
+  const { error } = await (await supabaseUser()).from("revision_requests").insert({ project_id: p.id, body, file_id: fileId, file_name: fileName.slice(0, 300), at_seconds: at });
+  if (error) return { ok: false, message: "Couldn't save. Try again." };
+  await sendEmail(env.notifyEmail, `Change request at ${clock(at)}: ${p.address}`, `<p><b>${esc(fileName)}</b> at <b>${clock(at)}</b></p><p>${esc(body).replace(/\n/g, "<br>")}</p><p><a href="${env.siteUrl}/portal/projects/${p.id}">Open the project</a></p>`);
+  revalidatePath(`/portal/projects/${p.id}`);
+  return { ok: true, message: "Note added." };
 }

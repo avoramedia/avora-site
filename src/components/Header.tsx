@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AccountMenu, useMe } from "./AccountMenu";
+import { signOut } from "@/app/portal/actions";
 
 const nav = [
   { href: "/#work", label: "Work" },
@@ -13,6 +15,7 @@ const nav = [
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const me = useMe();
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 40);
     on();
@@ -32,8 +35,9 @@ export function Header() {
           ))}
         </nav>
         <div className="hidden items-center gap-3 md:flex">
-          <Link href="/portal" className="rounded-full px-4 py-2 text-sm text-ivory/90 transition-colors hover:text-ivory">Client login</Link>
+          {me ? null : <Link href="/portal" className={`rounded-full px-4 py-2 text-sm text-ivory/90 transition-opacity hover:text-ivory ${me === undefined ? "opacity-0" : ""}`}>Client login</Link>}
           <Link href="/book" className="press shine rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-ink">Book a shoot</Link>
+          {me && <AccountMenu me={me} />}
         </div>
         <button className="md:hidden p-2" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">
           <span className="block h-px w-6 bg-ivory" /><span className="mt-2 block h-px w-6 bg-ivory" />
@@ -44,8 +48,15 @@ export function Header() {
           {nav.map((n) => (
             <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="block py-3 text-lg">{n.label}</Link>
           ))}
+          {me && (
+            <div className="mt-2 border-t border-line pt-3">
+              <p className="truncate text-sm text-mist">Signed in as {me.email}</p>
+              {me.isAdmin && <Link href="/admin" onClick={() => setOpen(false)} className="block py-3 text-lg">Admin</Link>}
+              <form action={signOut}><button className="py-3 text-lg text-mist">Sign out</button></form>
+            </div>
+          )}
           <div className="mt-4 flex gap-3">
-            <Link href="/portal" onClick={() => setOpen(false)} className="flex-1 rounded-full border border-line py-3 text-center">Client login</Link>
+            <Link href="/portal" onClick={() => setOpen(false)} className="flex-1 rounded-full border border-line py-3 text-center">{me ? "My projects" : "Client login"}</Link>
             <Link href="/book" onClick={() => setOpen(false)} className="flex-1 rounded-full bg-ivory py-3 text-center text-ink">Book a shoot</Link>
           </div>
         </div>

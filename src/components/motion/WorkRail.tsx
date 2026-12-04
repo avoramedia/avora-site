@@ -1,57 +1,65 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
 export type WorkItem = { title: string; subtitle: string; tag: string; video: string; full: string; loop: string; poster: string };
 
 /**
- * Vertical (9:16) films. On desktop the section pins and scrolling moves the row sideways;
- * on phones it's a swipeable row. Each film loops silently; the sound button plays it from the start with audio.
+ * Vertical (9:16) films in a row. Arrow buttons (or a swipe / trackpad) move it sideways; page scrolling just scrolls the page.
+ * Each film loops silently; the sound button plays it from the start with audio.
  */
 export function WorkRail({ items }: { items: WorkItem[] }) {
-  const section = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
-  const [distance, setDistance] = useState(0);
   const [sound, setSound] = useState<number | null>(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
   const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end end"] });
-  const x = useTransform(scrollYProgress, [0.05, 0.95], [0, -distance]);
 
   useEffect(() => {
-    const measure = () => {
-      const t = track.current;
-      if (!t) return;
-      const desktop = window.matchMedia("(min-width: 768px)").matches && !reduce;
-      setDistance(desktop ? Math.max(0, t.scrollWidth - window.innerWidth + 64) : 0);
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [reduce, items.length]);
+    const t = track.current;
+    if (!t) return;
+    const update = () => setEdge({ start: t.scrollLeft < 8, end: t.scrollLeft + t.clientWidth > t.scrollWidth - 8 });
+    update();
+    t.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => { t.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
+  }, [items.length]);
 
-  const pinned = distance > 0;
+  const go = (dir: 1 | -1) => {
+    const t = track.current;
+    if (!t) return;
+    const card = t.querySelector("article");
+    const step = card ? card.getBoundingClientRect().width + parseFloat(getComputedStyle(t).columnGap || "16") : t.clientWidth * 0.8;
+    const per = Math.max(1, Math.floor(t.clientWidth / step));
+    t.scrollBy({ left: dir * step * per, behavior: reduce ? "auto" : "smooth" });
+  };
+
+  const arrow = "press grid h-12 w-12 place-items-center rounded-full border border-line bg-coal text-xl transition-[opacity,border-color] hover:border-ivory disabled:pointer-events-none disabled:opacity-30";
 
   return (
-    <section id="work" ref={section} style={{ height: pinned ? `calc(100vh + ${distance}px)` : undefined }} className="relative">
-        <div className={pinned ? "sticky top-0 flex h-screen flex-col justify-center overflow-hidden" : "py-24"}>
-          <div className="mx-auto mb-10 flex w-full max-w-7xl flex-col justify-between gap-6 px-5 md:flex-row md:items-end md:px-8">
-            <div>
-              <p className="eyebrow">Selected work</p>
-              <h2 className="display mt-4 text-5xl md:text-7xl">Recent <em>work.</em></h2>
-            </div>
-            <p className="max-w-sm text-mist">Built vertical, for the feed. {pinned ? "Keep scrolling" : "Swipe"} to see more, and tap the sound button on any film to listen.</p>
-          </div>
-          <motion.div
-            ref={track}
-            style={pinned ? { x } : undefined}
-            className={`flex gap-4 px-5 md:gap-6 md:px-8 ${pinned ? "w-max" : "snap-x snap-mandatory overflow-x-auto pb-4 [scrollbar-width:none]"}`}
-          >
-            {items.map((it, i) => (
-              <Card key={it.title} item={it} index={i} withSound={sound === i} onSound={(on) => setSound(on ? i : null)} />
-            ))}
-          </motion.div>
+    <section id="work" className="relative py-24 md:py-32">
+      <div className="mx-auto mb-10 flex w-full max-w-7xl flex-col justify-between gap-6 px-5 md:flex-row md:items-end md:px-8">
+        <div>
+          <p className="eyebrow">Selected work</p>
+          <h2 className="display mt-4 text-5xl md:text-7xl">Recent <em>work.</em></h2>
         </div>
-      </section>
+        <div className="flex items-end gap-6">
+          <p className="max-w-xs text-mist">Built vertical, for the feed. Tap the sound button on any film to listen.</p>
+          <div className="hidden shrink-0 gap-3 md:flex">
+            <button type="button" aria-label="Previous films" onClick={() => go(-1)} disabled={edge.start} className={arrow}>←</button>
+            <button type="button" aria-label="More films" onClick={() => go(1)} disabled={edge.end} className={arrow}>→</button>
+          </div>
+        </div>
+      </div>
+      <div ref={track} className="flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:none] md:gap-6 md:scroll-px-[max(2rem,calc((100vw-80rem)/2+2rem))] md:px-[max(2rem,calc((100vw-80rem)/2+2rem))] [&::-webkit-scrollbar]:hidden">
+        {items.map((it, i) => (
+          <Card key={it.title} item={it} index={i} withSound={sound === i} onSound={(on) => setSound(on ? i : null)} />
+        ))}
+      </div>
+      <div className="mt-6 flex justify-center gap-3 md:hidden">
+        <button type="button" aria-label="Previous films" onClick={() => go(-1)} disabled={edge.start} className={arrow}>←</button>
+        <button type="button" aria-label="More films" onClick={() => go(1)} disabled={edge.end} className={arrow}>→</button>
+      </div>
+    </section>
   );
 }
 
@@ -113,7 +121,7 @@ function Card({ item, index, withSound, onSound }: { item: WorkItem; index: numb
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px -10% 0px 0px" }}
       transition={{ duration: 0.8, delay: (index % 4) * 0.08, ease: [0.2, 0.7, 0.2, 1] }}
-      className="group relative w-[72vw] shrink-0 snap-center sm:w-[46vw] md:w-[min(22vw,calc((100svh-320px)*0.5625))] md:min-w-[220px]"
+      className="group relative w-[72vw] shrink-0 snap-start sm:w-[46vw] md:w-[min(22vw,calc((100svh-320px)*0.5625))] md:min-w-[220px]"
     >
       <div className={`relative aspect-[9/16] overflow-hidden rounded-[1.4rem] bg-coal ring-1 transition-[box-shadow] duration-500 ${withSound ? "ring-ivory/70" : "ring-line group-hover:ring-ivory/30"}`}>
         <video ref={v} data-mode="loop" src={item.loop} poster={item.poster} muted loop playsInline preload="metadata" onError={fallback}

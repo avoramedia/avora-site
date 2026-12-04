@@ -75,13 +75,13 @@ export async function fileBelongsTo(fileId: string, p: Project): Promise<DriveFi
 }
 
 // ---------- Admin ----------
-export type Revision = { id: string; body: string; created_at: string };
+export type Revision = { id: string; body: string; created_at: string; file_id?: string | null; file_name?: string | null; at_seconds?: number | null };
 
 /** Change requests on a project, newest first. Admins see any project's; clients only their own (row level security). */
 export async function revisionsFor(projectId: string, asAdmin: boolean): Promise<Revision[]> {
-  if (demoMode) return projectId === "demo-1" ? [{ id: "r1", body: "At 0:42, swap the kitchen shot for the wider angle.", created_at: iso(-5) }] : [];
+  if (demoMode) return projectId === "demo-1" ? [{ id: "r1", body: "Swap the kitchen shot for the wider angle.", created_at: iso(-5), file_id: "v1", file_name: "217 Steed Ln - Listing Film 16x9.mp4", at_seconds: 42 }] : [];
   const db = asAdmin ? supabaseAdmin() : await supabaseUser();
-  const { data } = await db.from("revision_requests").select("id, body, created_at").eq("project_id", projectId).order("created_at", { ascending: false });
+  const { data } = await db.from("revision_requests").select("id, body, created_at, file_id, file_name, at_seconds").eq("project_id", projectId).order("created_at", { ascending: false });
   return (data as Revision[]) ?? [];
 }
 

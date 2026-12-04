@@ -68,3 +68,16 @@ grant select on public.clients, public.projects, public.revision_requests to aut
 grant insert on public.revision_requests to authenticated;
 revoke truncate, trigger, references on public.clients, public.projects, public.revision_requests from anon, authenticated;
 grant usage on type public.project_status to authenticated, service_role;
+
+-- When a client is added whose email already has a login, link them right away.
+create or replace function public.link_user_on_client_insert() returns trigger
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if new.user_id is null then
+    select id into new.user_id from auth.users where lower(email) = lower(new.email) limit 1;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.link_user_on_client_insert() from public, anon, authenticated;
+create trigger link_user_on_client_insert before insert on public.clients
+for each row execute function public.link_user_on_client_insert();

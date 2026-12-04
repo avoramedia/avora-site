@@ -232,9 +232,34 @@ test("admin shows the shoot date as text and only edits it after Change", async 
 test("old Drive folders can be linked to a client from Admin", async ({ page }) => {
   await page.goto("/admin");
   await expect(page.getByText(/Old projects in Drive · 3 not linked yet/)).toBeVisible();
-  const batch = page.locator("form", { hasText: "Jody Buck" });
-  await expect(batch.getByRole("button", { name: "Link all 2" })).toBeVisible();
-  await batch.getByLabel("Client email for Jody Buck").fill("jody@example.com");
+  const batch = page.locator("form", { hasText: "Link all 2" });
+  await expect(batch.getByLabel("Client email for Jody Buck")).not.toHaveAttribute("required", /.*/);
   await batch.getByRole("button", { name: "Link all 2" }).click();
   await expect(page.getByText("Linked 2 (preview mode, nothing stored).")).toBeVisible();
+});
+
+test("admin can add a client's email later, Save shows only after typing", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page.getByText(/Clients · 2 · 1 without an email/)).toBeVisible();
+  const row = page.locator("form", { has: page.getByLabel("Email for Jody Buck", { exact: true }) });
+  await expect(row.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await row.getByLabel("Email for Jody Buck", { exact: true }).fill("jody@example.com");
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(row.getByText("Saved (preview mode, nothing stored).")).toBeVisible();
+});
+
+test("booking address suggests matches while typing", async ({ page }) => {
+  await page.route("**/api/address?*", (r) => r.fulfill({ json: [{ label: "123 Main St, Bel Air, MD 21014", lat: 39.53, lon: -76.35 }, { label: "123 Main St, Towson, MD 21204", lat: 39.4, lon: -76.6 }] }));
+  let slotsUrl = "";
+  page.on("request", (r) => { if (r.url().includes("/api/slots")) slotsUrl = r.url(); });
+  await page.goto("/book");
+  await page.getByText("Real Estate", { exact: true }).click();
+  await page.getByLabel("Property address").pressSequentially("123 Main", { delay: 20 });
+  const opt = page.getByRole("option", { name: "123 Main St, Bel Air, MD 21014" });
+  await expect(opt).toBeVisible();
+  await page.getByLabel("Property address").press("ArrowDown");
+  await page.getByLabel("Property address").press("Enter");
+  await expect(page.getByLabel("Property address")).toHaveValue("123 Main St, Bel Air, MD 21014");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect.poll(() => slotsUrl).toContain("lat=39.53");
 });

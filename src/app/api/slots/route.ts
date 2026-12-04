@@ -1,7 +1,7 @@
 import { connection, type NextRequest } from "next/server";
 import { appointments } from "@/lib/data";
 import { geocode } from "@/lib/geo";
-import { buildDays, shootMinutes } from "@/lib/slots";
+import { buildDays, coordsFrom, shootMinutes } from "@/lib/slots";
 import { booking, bookableNames } from "@/content/site";
 
 // Open start times for a given address and package, worked out around Drew's day (drive time + buffer).
@@ -13,6 +13,7 @@ export async function GET(req: NextRequest) {
   const address = (q.get("address") ?? "").slice(0, 300);
   const minutes = shootMinutes(pkg, q.get("large") === "1");
   const now = new Date();
-  const [at, appts] = await Promise.all([geocode(address), appointments(now, new Date(now.getTime() + (booking.daysAhead + 2) * 86400_000))]);
+  const given = coordsFrom(q.get("lat"), q.get("lon"));
+  const [at, appts] = await Promise.all([given ?? geocode(address), appointments(now, new Date(now.getTime() + (booking.daysAhead + 2) * 86400_000))]);
   return Response.json({ days: buildDays(appts, now, { at, minutes }), found: !!at, minutes }, { headers: { "cache-control": "private, no-store" } });
 }

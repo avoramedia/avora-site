@@ -2,7 +2,7 @@
 import { demoMode, env } from "@/lib/config";
 import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
 import { appointments } from "@/lib/data";
-import { buildDays, shootMinutes, type LatLon } from "@/lib/slots";
+import { buildDays, coordsFrom, shootMinutes, type LatLon } from "@/lib/slots";
 import { geocode } from "@/lib/geo";
 import { createEvent } from "@/lib/calendar";
 import { esc, sendEmail } from "@/lib/email";
@@ -43,7 +43,7 @@ export async function createBooking(_: BookState, form: FormData): Promise<BookS
   // Re-check the time against Drew's day right now, with drive time and buffer (someone may have just booked).
   let at: LatLon | null = null;
   if (when) {
-    at = await geocode(address);
+    at = coordsFrom(form.get("lat"), form.get("lon")) ?? (await geocode(address));
     const now = new Date();
     const open = buildDays(await appointments(now, new Date(now.getTime() + (booking.daysAhead + 2) * 86400_000)), now, { at, minutes });
     if (!open.some((d) => d.slots.some((s) => s.iso === when!.toISOString()))) return { ok: false, message: "That time just stopped working with the schedule. Pick another." };

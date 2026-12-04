@@ -21,6 +21,12 @@ export type LatLon = { lat: number; lon: number };
 /** Something already on Drew's day: a booked shoot or a Google Calendar event, with where it is if known. */
 export type Appt = { start: number; end: number; at: LatLon | null };
 
+/** Coordinates from a suggestion the client picked, if they look valid (US East Coast-ish). */
+export function coordsFrom(lat: unknown, lon: unknown): LatLon | null {
+  const a = Number(lat), o = Number(lon);
+  return lat != null && lon != null && Number.isFinite(a) && Number.isFinite(o) && a > 24 && a < 50 && o > -100 && o < -65 ? { lat: a, lon: o } : null;
+}
+
 /** How long a package blocks the calendar. */
 export function shootMinutes(pkg: string, large = false) {
   return (booking.shootMinutes[pkg] ?? booking.defaultShootMinutes) + (large ? booking.largeHomeMinutes : 0);

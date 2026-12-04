@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
-import { allProjects, getViewer, type Project } from "@/lib/data";
+import { allClients, allProjects, getViewer, type Project } from "@/lib/data";
+import { Clients } from "./Clients";
 import { demoMode, driveEnabled } from "@/lib/config";
 import { packages } from "@/content/site";
 import { ProjectRow } from "./ProjectRow";
@@ -17,7 +18,7 @@ export default async function Admin() {
   const v = await getViewer();
   if (!v) redirect("/portal/login");
   if (!v.isAdmin) notFound();
-  const [all, cal] = await Promise.all([allProjects(), demoMode ? null : calendarCheck()]);
+  const [all, cal, clients] = await Promise.all([allProjects(), demoMode ? null : calendarCheck(), allClients()]);
   const linked = new Set(all.map((p) => p.drive_folder_id).filter(Boolean) as string[]);
   const old: Unlinked[] | null = demoMode
     ? [{ id: "f1", name: "1161 Green Holly", group: "Jody Buck" }, { id: "f2", name: "127 Cresston", group: "Jody Buck" }, { id: "f3", name: "88 Main St", group: null }]
@@ -38,6 +39,7 @@ export default async function Admin() {
       <div className="mt-10 space-y-4">
         <AddProject packages={packages.map((p) => p.name)} />
         {old && <OldProjects folders={old} />}
+        <Clients clients={clients} />
       </div>
       <div className="mt-12 space-y-14">
         {groups.map(([title, list]) => (

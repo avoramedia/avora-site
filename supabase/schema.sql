@@ -93,3 +93,18 @@ alter table public.projects add column lat double precision, add column lon doub
 create table public.geocodes (query text primary key, lat double precision, lon double precision, created_at timestamptz not null default now());
 alter table public.geocodes enable row level security;
 grant select, insert, update on public.geocodes to service_role;
+
+-- Clients can exist without an email (added later from Admin). Changing the email re-links their login.
+alter table public.clients alter column email drop not null;
+create or replace function public.link_user_on_client_insert() returns trigger
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if tg_op = 'UPDATE' and new.email is distinct from old.email then new.user_id := null; end if;
+  if new.user_id is null and new.email is not null then
+    select id into new.user_id from auth.users where lower(email) = lower(new.email) limit 1;
+  end if;
+  return new;
+end $$;
+drop trigger if exists link_user_on_client_insert on public.clients;
+create trigger link_user_on_client_insert before insert or update of email on public.clients
+for each row execute function public.link_user_on_client_insert();

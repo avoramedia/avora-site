@@ -9,7 +9,7 @@ import { shootMinutes, type Appt } from "@/lib/slots";
 import type { Busy } from "@/lib/slots";
 
 export type Status = "requested" | "scheduled" | "shot" | "editing" | "delivered" | "cancelled";
-export type Client = { id: string; email: string; name: string; phone: string | null; brokerage: string | null };
+export type Client = { id: string; email: string | null; name: string; phone: string | null; brokerage: string | null };
 export type Project = {
   id: string; client_id: string; address: string; sqft: number | null; package: string; add_ons: string[];
   status: Status; shoot_at: string | null; access_notes: string | null; drive_folder_id: string | null;
@@ -35,7 +35,7 @@ const demoFiles: { folder: string; files: DriveFile[] }[] = [
 
 // ---------- Viewer ----------
 export async function getViewer(): Promise<Viewer | null> {
-  if (demoMode) return { email: demoClient.email, name: demoClient.name, isAdmin: true, client: demoClient };
+  if (demoMode) return { email: demoClient.email!, name: demoClient.name, isAdmin: true, client: demoClient };
   const sb = await supabaseUser();
   const { data: { user } } = await sb.auth.getUser();
   if (!user?.email) return null;
@@ -111,6 +111,14 @@ export async function appointments(from: Date, to: Date): Promise<Appt[]> {
   }));
   const cal = await Promise.all((await events).filter((e) => !ours.has(e.id)).map(async (e): Promise<Appt> => ({ start: e.start, end: e.end, at: await geocode(e.location) })));
   return [...shoots, ...cal];
+}
+
+export type ClientRow = Client & { projects: { id: string }[] };
+/** Every client with how many projects they have, for the admin Clients list. */
+export async function allClients(): Promise<ClientRow[]> {
+  if (demoMode) return [{ ...demoClient, projects: demoProjects }, { id: "demo-jody", email: null, name: "Jody Buck", phone: null, brokerage: null, projects: [{ id: "x" }, { id: "y" }] }];
+  const { data } = await supabaseAdmin().from("clients").select("id, email, name, phone, brokerage, projects(id)").order("name");
+  return (data as ClientRow[]) ?? [];
 }
 
 /** Project the current viewer may access: their own, or any project for admins. */

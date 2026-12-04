@@ -12,7 +12,7 @@ export function OldProjects({ folders }: { folders: Unlinked[] }) {
   return (
     <details className="rounded-2xl border border-line p-5" open={folders.length > 0}>
       <summary className="cursor-pointer text-sm">Old projects in Drive · {folders.length} not linked yet</summary>
-      <p className="mt-3 max-w-2xl text-sm text-mist">Folders inside Avora Deliveries that aren&apos;t in the portal yet. Add the client&apos;s email and link them: they show up as delivered in that client&apos;s portal. No emails are sent.</p>
+      <p className="mt-3 max-w-2xl text-sm text-mist">Folders inside Avora Deliveries that aren&apos;t in the portal yet. Link them to a client and they show up as delivered in that client&apos;s portal. The email can wait: add it under Clients when you&apos;re ready. No emails are sent.</p>
       <div className="mt-6 space-y-6">
         {[...groups].map(([group, list]) => <Group key={group || "loose"} group={group} list={list} />)}
         {!folders.length && <p className="text-sm text-mist">Everything in Drive is linked.</p>}
@@ -35,7 +35,7 @@ function Batch({ group, list }: { group: string; list: Unlinked[] }) {
       <p className="font-semibold">{group} <span className="text-sm font-normal text-mist">· {list.length} folders</span></p>
       <div className="mt-3 grid gap-2 md:grid-cols-[1fr_1fr_auto]">
         <input name="name" defaultValue={group} placeholder="Client name" aria-label={`Client name for ${group}`} className={input} required />
-        <input name="email" type="email" placeholder="Client email" aria-label={`Client email for ${group}`} className={input} required />
+        <input name="email" type="email" placeholder="Client email (optional)" aria-label={`Client email for ${group}`} className={input} />
         <button disabled={pending} className="rounded-full bg-ivory px-5 py-2 text-sm font-medium text-ink disabled:opacity-60">{pending ? "Linking…" : `Link all ${list.length}`}</button>
       </div>
       <details className="mt-3">
@@ -62,7 +62,7 @@ function One({ f }: { f: Unlinked }) {
       <input type="hidden" name="folder" value={f.id} />
       <input name={`address:${f.id}`} defaultValue={f.name} aria-label={`Address for ${f.name}`} className={input} />
       <input name="name" placeholder="Client name" aria-label={`Client name for ${f.name}`} className={input} required />
-      <input name="email" type="email" placeholder="Client email" aria-label={`Client email for ${f.name}`} className={input} required />
+      <input name="email" type="email" placeholder="Client email (optional)" aria-label={`Client email for ${f.name}`} className={input} />
       <button disabled={pending} className="rounded-full bg-ivory px-5 py-2 text-sm font-medium text-ink disabled:opacity-60">{pending ? "…" : "Link"}</button>
       {state?.message && <p className="text-sm text-red-300 md:col-span-4">{state.message}</p>}
     </form>

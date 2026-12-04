@@ -10,7 +10,7 @@ export function AddProject({ packages }: { packages: string[] }) {
       <summary className="cursor-pointer text-sm">+ Add a project for a client (for shoots booked by text or phone)</summary>
       <form action={action} className="mt-5 grid gap-3 md:grid-cols-5">
         <input name="name" placeholder="Client name" required className={input} />
-        <input name="email" type="email" placeholder="Client email" required className={input} />
+        <input name="email" type="email" placeholder="Client email (optional)" className={input} />
         <input name="address" placeholder="Property address" required className={input} />
         <select name="package" className={input}>{[...packages, "Custom"].map((p) => <option key={p}>{p}</option>)}</select>
         <button disabled={pending} className="rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-ink disabled:opacity-60">Add</button>

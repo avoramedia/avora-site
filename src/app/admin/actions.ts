@@ -11,6 +11,17 @@ import { booking } from "@/content/site";
 
 const STATUSES: Status[] = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
 
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Finds the client by email, or by name when no email is given yet; creates them if new. */
+async function findOrCreateClient(db: ReturnType<typeof supabaseAdmin>, name: string, email: string | null) {
+  const q = db.from("clients").select("id, email");
+  const { data: found } = email ? await q.eq("email", email).maybeSingle() : await q.ilike("name", name).order("created_at").limit(1).maybeSingle();
+  if (found) return found;
+  const { data } = await db.from("clients").insert({ email, name }).select("id, email").single();
+  return data;
+}
+
 async function requireAdmin() {
   const v = await getViewer();
   if (!v?.isAdmin) throw new Error("Not allowed");
@@ -41,7 +52,7 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   const { error } = await db.from("projects").update(patch).eq("id", id);
   if (error) return { ok: false, message: "Save failed." };
 
-  const client = (before?.clients as unknown as { email: string; name: string } | null) ?? null;
+  const client = (before?.clients as unknown as { email: string | null; name: string } | null) ?? null;
   let calendarFailed = false;
   // Keep Drew's Google Calendar in step with time changes and cancellations.
   if (before?.calendar_event_id) {
@@ -50,17 +61,18 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
       await moveEvent(before.calendar_event_id, { title: `${before.package} · ${client?.name ?? ""}`, start: shoot, minutes: shootMinutes(before.package, (before.sqft ?? 0) > 4000), location: before.address });
   } else if (shoot && status !== "cancelled" && calendarEnabled()) {
     // Projects added by hand get a calendar event as soon as they have a shoot time.
-    const eventId = await createEvent({ title: `${before?.package} · ${client?.name ?? ""}`, start: shoot, minutes: shootMinutes(before?.package ?? "", (before?.sqft ?? 0) > 4000), location: before?.address, description: client?.email });
+    const eventId = await createEvent({ title: `${before?.package} · ${client?.name ?? ""}`, start: shoot, minutes: shootMinutes(before?.package ?? "", (before?.sqft ?? 0) > 4000), location: before?.address, description: client?.email ?? undefined });
     if (eventId) await db.from("projects").update({ calendar_event_id: eventId }).eq("id", id);
     else calendarFailed = true;
   }
-  if (client && status === "delivered" && before?.status !== "delivered") {
+  const justDelivered = status === "delivered" && before?.status !== "delivered";
+  if (client?.email && justDelivered) {
     await sendEmail(client.email, `Your files are ready: ${before!.address}`,
       `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">View and download in your portal</a></p><p>Avora Media</p>`);
   }
   revalidatePath("/admin");
   if (calendarFailed) return { ok: false, message: "Saved, but Google Calendar refused the event. See the note at the top of Admin." };
-  return { ok: true, message: status === "delivered" && before?.status !== "delivered" ? "Delivered. Client emailed." : "Saved." };
+  return { ok: true, message: justDelivered ? (client?.email ? "Delivered. Client emailed." : "Delivered. No email on file, so nobody was emailed.") : "Saved." };
 }
 
 export async function addProject(_: unknown, form: FormData) {
@@ -69,16 +81,16 @@ export async function addProject(_: unknown, form: FormData) {
   const name = String(form.get("name") ?? "").trim();
   const address = String(form.get("address") ?? "").trim();
   const pkg = String(form.get("package") ?? "").trim() || "Custom";
-  if (!email || !name || !address) return { ok: false, message: "Name, email and address are required." };
+  if (!name || !address) return { ok: false, message: "Name and address are required." };
+  if (email && !EMAIL.test(email)) return { ok: false, message: "That email doesn't look right." };
   if (demoMode) return { ok: true, message: "Added (preview mode, nothing stored)." };
   const db = supabaseAdmin();
-  let { data: c } = await db.from("clients").select("id").eq("email", email).maybeSingle();
-  if (!c) ({ data: c } = await db.from("clients").insert({ email, name }).select("id").single());
+  const c = await findOrCreateClient(db, name, email || null);
   if (!c) return { ok: false, message: "Couldn't create client." };
   const { error } = await db.from("projects").insert({ client_id: c.id, address, package: pkg, status: "scheduled" });
   if (error) return { ok: false, message: "Couldn't add project." };
   revalidatePath("/admin");
-  return { ok: true, message: "Project added. The client can sign in with their email." };
+  return { ok: true, message: c.email ? "Project added. The client can sign in with their email." : "Project added. Add their email under Clients when you have it." };
 }
 
 /** Links old Drive folders to a client as delivered projects (no emails sent). */
@@ -87,12 +99,12 @@ export async function linkFolders(_: unknown, form: FormData) {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const name = String(form.get("name") ?? "").trim();
   const ids = form.getAll("folder").map(String).filter(Boolean);
-  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, message: "Add the client's name and email." };
+  if (!name) return { ok: false, message: "Add the client's name." };
+  if (email && !EMAIL.test(email)) return { ok: false, message: "That email doesn't look right." };
   if (!ids.length) return { ok: false, message: "Nothing selected." };
   if (demoMode) return { ok: true, message: `Linked ${ids.length} (preview mode, nothing stored).` };
   const db = supabaseAdmin();
-  let { data: c } = await db.from("clients").select("id").eq("email", email).maybeSingle();
-  if (!c) ({ data: c } = await db.from("clients").insert({ email, name }).select("id").single());
+  const c = await findOrCreateClient(db, name, email || null);
   if (!c) return { ok: false, message: "Couldn't create the client." };
   const { data: already } = await db.from("projects").select("drive_folder_id").in("drive_folder_id", ids);
   const taken = new Set((already ?? []).map((r) => r.drive_folder_id));
@@ -106,5 +118,22 @@ export async function linkFolders(_: unknown, form: FormData) {
     if (error) return { ok: false, message: "Couldn't link them. Try again." };
   }
   revalidatePath("/admin");
-  return { ok: true, message: `Linked ${rows.length} ${rows.length === 1 ? "project" : "projects"} to ${name}. They'll see ${rows.length === 1 ? "it" : "them"} next time they sign in.` };
+  return { ok: true, message: `Linked ${rows.length} ${rows.length === 1 ? "project" : "projects"} to ${name}. ${c.email ? `They'll see ${rows.length === 1 ? "it" : "them"} next time they sign in.` : "Add their email under Clients when you're ready."}` };
+}
+
+/** Sets or changes a client's email. Their portal login follows the new address. */
+export async function updateClientEmail(id: string, _: unknown, form: FormData) {
+  await requireAdmin();
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (email && !EMAIL.test(email)) return { ok: false, message: "That email doesn't look right." };
+  if (demoMode) return { ok: true, message: "Saved (preview mode, nothing stored)." };
+  const db = supabaseAdmin();
+  if (email) {
+    const { data: other } = await db.from("clients").select("name").eq("email", email).neq("id", id).maybeSingle();
+    if (other) return { ok: false, message: `${other.name} already uses that email.` };
+  }
+  const { error } = await db.from("clients").update({ email: email || null }).eq("id", id);
+  if (error) return { ok: false, message: "Couldn't save. Try again." };
+  revalidatePath("/admin");
+  return { ok: true, message: email ? "Saved. They can sign in with this email now." : "Email removed." };
 }

@@ -3,6 +3,7 @@ import { useActionState, useEffect, useState } from "react";
 import { createBooking } from "./actions";
 import { DatePicker } from "./DatePicker";
 import { AddToCalendar } from "./AddToCalendar";
+import { AddressInput } from "./AddressInput";
 import type { Day } from "@/lib/slots";
 import type { BookCategory } from "@/content/site";
 
@@ -14,6 +15,7 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
   const cat = menu.find((c) => c.key === type);
   const [option, setOption] = useState(initialOption || cat?.options[0]?.name || "");
   const [address, setAddress] = useState("");
+  const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [size, setSize] = useState(sizes[0] ?? "");
   const [days, setDays] = useState<Day[] | null>(null);
   const [found, setFound] = useState(true);
@@ -29,7 +31,7 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
     setLoading(true);
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/slots?${new URLSearchParams({ address, package: option, large: large ? "1" : "0" })}`);
+        const r = await fetch(`/api/slots?${new URLSearchParams({ address, package: option, large: large ? "1" : "0", ...(coords ? { lat: String(coords.lat), lon: String(coords.lon) } : {}) })}`);
         const j = (await r.json()) as { days: Day[]; found: boolean };
         if (!live) return;
         setDays(j.days); setFound(j.found);
@@ -39,7 +41,7 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
       finally { if (live) setLoading(false); }
     }, 600);
     return () => { live = false; clearTimeout(t); };
-  }, [cat?.needsShoot, option, address, large]);
+  }, [cat?.needsShoot, option, address, large, coords]);
   const chosen = cat?.options.find((o) => o.name === option);
 
   const pickType = (c: BookCategory) => { setType(c.key); setOption(c.options[0].name); setSlot(""); };
@@ -93,8 +95,8 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
         <fieldset className="grid min-w-0 gap-4 md:grid-cols-3">
           <legend className="mb-4 text-lg">2. {cat.askSize ? "Where's the property?" : "Where are we shooting?"}</legend>
           <div className={cat.askSize ? "md:col-span-2" : "md:col-span-3"}>
-            <label htmlFor="address" className="mb-2 block text-sm text-mist">{cat.askSize ? "Property address" : "Business name and address"}</label>
-            <input id="address" name="address" required autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Street, city, state" className={field} />
+            <AddressInput label={cat.askSize ? "Property address" : "Business address"} value={address} onChange={setAddress} onPick={(s) => setCoords(s ? { lat: s.lat, lon: s.lon } : null)} />
+            {coords && <><input type="hidden" name="lat" value={coords.lat} /><input type="hidden" name="lon" value={coords.lon} /></>}
           </div>
           {cat.askSize && (
             <div><label htmlFor="size" className="mb-2 block text-sm text-mist">Home size</label>

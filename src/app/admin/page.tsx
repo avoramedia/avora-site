@@ -7,6 +7,8 @@ import { ProjectRow } from "./ProjectRow";
 import { AddProject } from "./AddProject";
 import { SetPassword } from "./SetPassword";
 import { calendarCheck } from "@/lib/calendar";
+import { unlinkedFolders, type Unlinked } from "@/lib/drive";
+import { OldProjects } from "./OldProjects";
 
 export const metadata = { title: "Admin | Avora Media" };
 
@@ -16,6 +18,10 @@ export default async function Admin() {
   if (!v) redirect("/portal/login");
   if (!v.isAdmin) notFound();
   const [all, cal] = await Promise.all([allProjects(), demoMode ? null : calendarCheck()]);
+  const linked = new Set(all.map((p) => p.drive_folder_id).filter(Boolean) as string[]);
+  const old: Unlinked[] | null = demoMode
+    ? [{ id: "f1", name: "1161 Green Holly", group: "Jody Buck" }, { id: "f2", name: "127 Cresston", group: "Jody Buck" }, { id: "f3", name: "88 Main St", group: null }]
+    : driveEnabled ? await unlinkedFolders(linked).catch(() => null) : null;
   const groups: [string, Project[]][] = [
     ["New requests", all.filter((p) => p.status === "requested")],
     ["Upcoming shoots", all.filter((p) => p.status === "scheduled")],
@@ -29,7 +35,10 @@ export default async function Admin() {
       {demoMode && <p className="mt-6 rounded-xl border border-silver/40 px-4 py-3 text-sm text-silver">Preview mode: sample data, changes aren&apos;t saved.</p>}
       {!demoMode && !driveEnabled && <p className="mt-6 rounded-xl border border-red-300/40 px-4 py-3 text-sm text-red-200">Google Drive isn&apos;t connected yet, so galleries can&apos;t load files.</p>}
       {cal && <p className="mt-6 rounded-xl border border-red-300/40 px-4 py-3 text-sm text-red-200">{cal.message}</p>}
-      <div className="mt-10"><AddProject packages={packages.map((p) => p.name)} /></div>
+      <div className="mt-10 space-y-4">
+        <AddProject packages={packages.map((p) => p.name)} />
+        {old && <OldProjects folders={old} />}
+      </div>
       <div className="mt-12 space-y-14">
         {groups.map(([title, list]) => (
           <section key={title}>

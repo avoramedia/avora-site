@@ -53,17 +53,18 @@ export async function googleToken(scope = "https://www.googleapis.com/auth/drive
 
 const FIELDS = "id,name,mimeType,size,thumbnailLink,videoMediaMetadata,imageMediaMetadata,parents";
 
-/** Lists files in a folder, including one level of subfolders (e.g. "Photos", "Video", "Social"). */
-export async function listFolder(folderId: string): Promise<{ folder: string; files: DriveFile[] }[]> {
+const FOLDER = "application/vnd.google-apps.folder";
+
+/** Runs a Drive search and returns every page of results. */
+async function search(query: string): Promise<DriveFile[]> {
   const t = await googleToken();
-  const q = async (parent: string) => {
     const out: DriveFile[] = [];
     let pageToken = "";
     do {
       const u = new URL("https://www.googleapis.com/drive/v3/files");
-      u.searchParams.set("q", `'${parent.replace(/'/g, "")}' in parents and trashed = false`);
+      u.searchParams.set("q", query);
       u.searchParams.set("fields", `nextPageToken,files(${FIELDS})`);
-      u.searchParams.set("orderBy", "folder,name");
+      if (query.includes(" in parents")) u.searchParams.set("orderBy", "folder,name");
       u.searchParams.set("pageSize", "1000");
       u.searchParams.set("supportsAllDrives", "true");
       u.searchParams.set("includeItemsFromAllDrives", "true");
@@ -75,7 +76,13 @@ export async function listFolder(folderId: string): Promise<{ folder: string; fi
       pageToken = j.nextPageToken ?? "";
     } while (pageToken);
     return out;
-  };
+}
+
+const children = (parent: string) => search(`'${parent.replace(/'/g, "")}' in parents and trashed = false`);
+
+/** Lists files in a folder, including one level of subfolders (e.g. "Photos", "Video", "Social"). */
+export async function listFolder(folderId: string): Promise<{ folder: string; files: DriveFile[] }[]> {
+  const q = children;
   const top = await q(folderId);
   const groups: { folder: string; files: DriveFile[] }[] = [];
   const loose = top.filter((f) => f.mimeType !== "application/vnd.google-apps.folder");
@@ -114,4 +121,29 @@ export function folderIdFrom(input: string): string | null {
   const m = s.match(/folders\/([A-Za-z0-9_-]{10,})/) || s.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
   if (m) return m[1];
   return /^[A-Za-z0-9_-]{10,}$/.test(s) ? s : null;
+}
+
+// Subfolder names that mean "this folder is one project" rather than "a client's folder of projects".
+const PART = /^(photos?|pics|images|videos?|films?|social|reels?|shorts?|drone|aerials?|edits?|finals?|raw|exports?|mls|branded|unbranded|vertical|horizontal|4k|1080p?)\b/i;
+
+export type Unlinked = { id: string; name: string; group: string | null };
+
+/**
+ * Folders under the shared delivery folder(s) that aren't linked to a project yet.
+ * A folder with files (or Photos/Video-style subfolders) is a project; a folder of folders is a client
+ * (e.g. "Jody Buck" holding one folder per address), and its subfolders are offered with that name.
+ */
+export async function unlinkedFolders(linked: Set<string>, limit = 200): Promise<Unlinked[]> {
+  const roots = await search(`sharedWithMe and mimeType = '${FOLDER}' and trashed = false`);
+  const out: Unlinked[] = [];
+  const isProject = (items: DriveFile[]) =>
+    items.some((f) => f.mimeType !== FOLDER) || items.filter((f) => f.mimeType === FOLDER).every((f) => PART.test(f.name));
+  const tops = (await Promise.all(roots.map((r) => children(r.id)))).flat().filter((f) => f.mimeType === FOLDER).slice(0, limit);
+  const insides = await Promise.all(tops.map((t) => children(t.id)));
+  tops.forEach((top, i) => {
+    const inside = insides[i];
+    if (isProject(inside)) { if (!linked.has(top.id)) out.push({ id: top.id, name: top.name, group: null }); return; }
+    for (const sub of inside.filter((f) => f.mimeType === FOLDER)) if (!linked.has(sub.id)) out.push({ id: sub.id, name: sub.name, group: top.name });
+  });
+  return out;
 }

@@ -80,3 +80,31 @@ export async function addProject(_: unknown, form: FormData) {
   revalidatePath("/admin");
   return { ok: true, message: "Project added. The client can sign in with their email." };
 }
+
+/** Links old Drive folders to a client as delivered projects (no emails sent). */
+export async function linkFolders(_: unknown, form: FormData) {
+  await requireAdmin();
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const name = String(form.get("name") ?? "").trim();
+  const ids = form.getAll("folder").map(String).filter(Boolean);
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, message: "Add the client's name and email." };
+  if (!ids.length) return { ok: false, message: "Nothing selected." };
+  if (demoMode) return { ok: true, message: `Linked ${ids.length} (preview mode, nothing stored).` };
+  const db = supabaseAdmin();
+  let { data: c } = await db.from("clients").select("id").eq("email", email).maybeSingle();
+  if (!c) ({ data: c } = await db.from("clients").insert({ email, name }).select("id").single());
+  if (!c) return { ok: false, message: "Couldn't create the client." };
+  const { data: already } = await db.from("projects").select("drive_folder_id").in("drive_folder_id", ids);
+  const taken = new Set((already ?? []).map((r) => r.drive_folder_id));
+  const now = new Date().toISOString();
+  const rows = ids.filter((id) => !taken.has(id)).map((id) => ({
+    client_id: c!.id, drive_folder_id: id, address: String(form.get(`address:${id}`) ?? "").trim() || "Past project",
+    package: "Past project", status: "delivered" as const, delivered_at: now,
+  }));
+  if (rows.length) {
+    const { error } = await db.from("projects").insert(rows);
+    if (error) return { ok: false, message: "Couldn't link them. Try again." };
+  }
+  revalidatePath("/admin");
+  return { ok: true, message: `Linked ${rows.length} ${rows.length === 1 ? "project" : "projects"} to ${name}. They'll see ${rows.length === 1 ? "it" : "them"} next time they sign in.` };
+}

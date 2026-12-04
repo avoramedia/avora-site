@@ -225,3 +225,13 @@ test("admin shows the shoot date as text and only edits it after Change", async 
   await row.getByRole("button", { name: "Change" }).click();
   await expect(row.getByLabel("Shoot date")).toHaveValue(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 });
+
+test("old Drive folders can be linked to a client from Admin", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page.getByText(/Old projects in Drive · 3 not linked yet/)).toBeVisible();
+  const batch = page.locator("form", { hasText: "Jody Buck" });
+  await expect(batch.getByRole("button", { name: "Link all 2" })).toBeVisible();
+  await batch.getByLabel("Client email for Jody Buck").fill("jody@example.com");
+  await batch.getByRole("button", { name: "Link all 2" }).click();
+  await expect(page.getByText("Linked 2 (preview mode, nothing stored).")).toBeVisible();
+});

@@ -263,3 +263,13 @@ test("booking address suggests matches while typing", async ({ page }) => {
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect.poll(() => slotsUrl).toContain("lat=39.53");
 });
+
+test("admin folds delivered projects by client, change requests stay up top", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: /Change requests · 1/ })).toBeVisible();
+  const jody = page.getByRole("button", { name: /Jody Buck 3 delivered projects/ });
+  await expect(jody).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("127 Cresston Rd")).toHaveCount(0);
+  await jody.click();
+  await expect(page.getByText("127 Cresston Rd")).toBeVisible();
+});

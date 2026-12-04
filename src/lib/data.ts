@@ -88,7 +88,11 @@ export async function revisionsFor(projectId: string, asAdmin: boolean): Promise
 }
 
 export async function allProjects(): Promise<Project[]> {
-  if (demoMode) return demoProjects.map((p) => ({ ...p, clients: demoClient, revision_requests: p.id === "demo-1" ? [{ id: "r1" }] : [] }));
+  if (demoMode) {
+    const jody: Client = { id: "demo-jody", email: null, name: "Jody Buck", phone: null, brokerage: null };
+    const past = ["1161 Green Holly Dr", "127 Cresston Rd", "402 Linden Ave"].map((address, i): Project => ({ id: `demo-past-${i}`, client_id: jody.id, address, sqft: null, package: "Past project", add_ons: [], status: "delivered", shoot_at: null, access_notes: null, drive_folder_id: null, delivered_at: iso(-30 - i * 7), created_at: iso(-40), clients: jody, revision_requests: [] }));
+    return [...demoProjects.map((p) => ({ ...p, clients: demoClient, revision_requests: p.id === "demo-1" ? [{ id: "r1" }] : [] })), ...past];
+  }
   const { data } = await supabaseAdmin().from("projects").select("*, clients(*), revision_requests(id)").order("shoot_at", { ascending: true, nullsFirst: true });
   return (data as Project[]) ?? [];
 }
@@ -116,7 +120,7 @@ export async function appointments(from: Date, to: Date): Promise<Appt[]> {
 export type ClientRow = Client & { projects: { id: string }[] };
 /** Every client with how many projects they have, for the admin Clients list. */
 export async function allClients(): Promise<ClientRow[]> {
-  if (demoMode) return [{ ...demoClient, projects: demoProjects }, { id: "demo-jody", email: null, name: "Jody Buck", phone: null, brokerage: null, projects: [{ id: "x" }, { id: "y" }] }];
+  if (demoMode) return [{ ...demoClient, projects: demoProjects }, { id: "demo-jody", email: null, name: "Jody Buck", phone: null, brokerage: null, projects: [{ id: "x" }, { id: "y" }, { id: "z" }] }];
   const { data } = await supabaseAdmin().from("clients").select("id, email, name, phone, brokerage, projects(id)").order("name");
   return (data as ClientRow[]) ?? [];
 }

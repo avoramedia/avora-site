@@ -6,6 +6,7 @@ import { demoMode } from "@/lib/config";
 import { StatusTrack, fmtDate } from "@/components/portal/Status";
 import { Library } from "@/components/portal/Library";
 import { inRevision } from "@/lib/revision";
+import { planUsage } from "@/lib/plan";
 import { signOut } from "./actions";
 
 export const metadata = { title: "Your projects | Avora Media" };
@@ -24,6 +25,8 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   const ready = projects.filter((p) => p.status === "delivered" && !inRevision(p));
   // The one thing to look at first: the next shoot, else whatever is being edited.
   const next = active.filter((p) => p.shoot_at && Date.parse(p.shoot_at) > now).sort((a, b) => Date.parse(a.shoot_at!) - Date.parse(b.shoot_at!))[0] ?? active[0];
+  const client = preview ? preview.client : signedIn.client;
+  const plan = client?.monthly_reels ? planUsage(client, projects) : null;
   const first = viewer.name.includes("@") ? null : viewer.name.split(" ")[0];
 
   return (
@@ -51,6 +54,25 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
         </div>
       </div>
 
+      {plan && (
+        <section aria-label="Your monthly plan" className="relative mt-12 overflow-hidden rounded-3xl border border-sky-300/25 bg-gradient-to-br from-sky-300/10 via-coal to-coal p-6 md:p-8">
+          <div className="flex flex-wrap items-center gap-8">
+            <Ring used={plan.used} total={plan.total} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs uppercase tracking-[0.25em] text-sky-200">Your monthly plan · {plan.month}</p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
+                {plan.left ? <>{plan.left} {plan.left === 1 ? "reel" : "reels"} left this month</> : <>All {plan.total} reels this month are in ✓</>}
+              </h2>
+              <p className="mt-1 text-sm text-mist">
+                {plan.total} reels a month{plan.since ? ` · member since ${plan.since.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}` : ""}
+                {plan.minEnd && plan.minEnd.getTime() > now ? ` · 3-month minimum through ${plan.minEnd.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}` : ""}
+              </p>
+            </div>
+            {!preview && plan.left > 0 && <Link href="/book?type=plans" className="press shine shrink-0 rounded-full bg-ivory px-6 py-3 text-sm font-medium text-ink">Plan this month&apos;s reels</Link>}
+          </div>
+        </section>
+      )}
+
       {next && (
         <Link href={`/portal/projects/${next.id}${preview ? "?view=client" : ""}`} className="group mt-12 block rounded-3xl border border-line bg-gradient-to-br from-coal via-coal to-ink p-6 transition-colors hover:border-zinc-500 md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -67,5 +89,20 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
 
       <Library projects={projects} suffix={preview ? "?view=client" : ""} />
     </main>
+  );
+}
+
+/** Progress ring for the month's reels. */
+function Ring({ used, total }: { used: number; total: number }) {
+  const r = 34, c = 2 * Math.PI * r, f = total ? Math.min(1, used / total) : 0;
+  return (
+    <div className="relative size-24 shrink-0">
+      <svg viewBox="0 0 80 80" className="size-24 -rotate-90">
+        <circle cx="40" cy="40" r={r} fill="none" stroke="currentColor" strokeWidth="6" className="text-ivory/10" />
+        <circle cx="40" cy="40" r={r} fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" className="text-sky-300 transition-[stroke-dashoffset] duration-1000"
+          strokeDasharray={c} strokeDashoffset={c * (1 - f)} />
+      </svg>
+      <span className="absolute inset-0 grid place-items-center text-center leading-none"><span><b className="text-2xl">{used}</b><span className="text-sm text-mist">/{total}</span></span></span>
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import { demoMode, driveEnabled } from "@/lib/config";
 import { packages } from "@/content/site";
 import { Board } from "./Board";
 import { inRevision } from "@/lib/revision";
+import { planUsage } from "@/lib/plan";
 import { fmtDate } from "@/components/portal/Status";
 import { AddProject } from "./AddProject";
 import { SetPassword } from "./SetPassword";
@@ -26,6 +27,7 @@ export default async function Admin() {
     ? [{ id: "f1", name: "1161 Green Holly", group: "Jody Buck" }, { id: "f2", name: "127 Cresston", group: "Jody Buck" }, { id: "f3", name: "88 Main St", group: null }]
     : driveEnabled ? await unlinkedFolders(linked).catch(() => null) : null;
   const now = Date.now();
+  const monthly = clients.filter((c) => c.monthly_reels).map((c) => ({ c, u: planUsage(c, c.projects) }));
   const next = all.filter((p) => p.status === "scheduled" && p.shoot_at && Date.parse(p.shoot_at) > now).sort((a, b) => Date.parse(a.shoot_at!) - Date.parse(b.shoot_at!))[0];
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/New_York" }).format(now));
   const hello = hour < 12 ? "Good morning." : hour < 17 ? "Good afternoon." : "Good evening.";
@@ -53,6 +55,26 @@ export default async function Admin() {
           <p className="mt-2 text-mist">{fmtDate(next.shoot_at)} · {next.clients?.name} · {next.package}</p>
           <span className="absolute right-6 top-6 text-2xl text-mist transition-transform group-hover:translate-x-1 md:right-8 md:top-8">→</span>
         </a>
+      )}
+
+      {monthly.length > 0 && (
+        <section className="mt-10">
+          <h2 className="flex items-center gap-3 text-sm text-mist"><span className="size-2 rounded-full bg-sky-300" /><span className="text-ivory">Monthly clients</span> · {monthly.length}</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {monthly.map(({ c, u }) => (
+              <a key={c.id} href={`/portal?as=${c.id}`} className="group rounded-3xl border border-line bg-coal/70 p-5 transition-colors hover:border-zinc-500">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="truncate font-semibold">{c.name}</p>
+                  <p className="shrink-0 text-xs text-mist">{c.monthly_reels} reels/mo</p>
+                </div>
+                <div className="mt-4 flex gap-1.5" aria-label={`${u.used} of ${u.total} reels this ${u.month}`}>
+                  {Array.from({ length: u.total }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < u.used ? "bg-sky-300" : "bg-ivory/10"}`} />)}
+                </div>
+                <p className="mt-3 text-xs text-mist">{u.used} of {u.total} reels this {u.month}{u.left ? ` · ${u.left} to go` : " · all done ✓"}</p>
+              </a>
+            ))}
+          </div>
+        </section>
       )}
 
       <div className="mt-10"><Board projects={all} /></div>

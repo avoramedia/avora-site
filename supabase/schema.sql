@@ -108,3 +108,8 @@ end $$;
 drop trigger if exists link_user_on_client_insert on public.clients;
 create trigger link_user_on_client_insert before insert or update of email on public.clients
 for each row execute function public.link_user_on_client_insert();
+
+-- Monthly plans: reels per month (null = not on a plan) and start date.
+alter table public.clients
+  add column monthly_reels int check (monthly_reels is null or monthly_reels > 0),
+  add column plan_since date;

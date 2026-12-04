@@ -306,7 +306,7 @@ test("a change request puts the project in Revision until Drew re-delivers", asy
 
 test("admin can open any client's portal as they see it", async ({ page }) => {
   await page.goto("/admin");
-  await page.locator("form", { has: page.getByLabel("Email for Jody Buck", { exact: true }) }).getByRole("link", { name: "View as client" }).click();
+  await page.locator("div", { has: page.getByLabel("Email for Jody Buck", { exact: true }) }).getByRole("link", { name: "View as client" }).last().click();
   await expect(page.getByText(/exactly what/)).toContainText("Jody Buck");
   await expect(page.getByRole("heading", { name: /Hi, Jody/ })).toBeVisible();
   await expect(page.locator("main ul > li")).toHaveCount(3);
@@ -322,4 +322,19 @@ test("status list has no requested/cancelled; Cancel shoot asks once, then cance
   await row.getByRole("button", { name: "Cancel shoot" }).click();
   await row.getByRole("button", { name: "Yes, cancel" }).click();
   await expect(row.getByText("Cancelled (preview mode, nothing stored).")).toBeVisible();
+});
+
+test("monthly plan: Admin sets reels per month, client sees what's left this month", async ({ page }) => {
+  await page.goto("/portal");
+  const plan = page.getByRole("region", { name: "Your monthly plan" });
+  await expect(plan).toContainText(/3 reels left this month/);
+  await expect(plan).toContainText("1/4");
+  await page.goto("/admin");
+  await expect(page.getByText("Monthly clients")).toBeVisible();
+  await expect(page.getByText(/1 of 4 reels this/).first()).toBeVisible();
+  const reels = page.getByLabel("Reels per month for Jody Buck");
+  await reels.fill("6");
+  const form = page.locator("form", { has: reels });
+  await form.getByRole("button", { name: "Save plan" }).click();
+  await expect(form.getByRole("status")).toHaveText(/6-reel monthly plan/);
 });

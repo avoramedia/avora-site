@@ -193,3 +193,17 @@ export async function cancelShoot(id: string, _: unknown, __?: FormData) {
   revalidatePath("/admin");
   return { ok: true, message: "Cancelled and removed from your calendar." };
 }
+
+/** Puts a client on a monthly plan (reels per month), changes it, or ends it (empty). */
+export async function updatePlan(id: string, _: unknown, form: FormData) {
+  await requireAdmin();
+  const raw = String(form.get("reels") ?? "").trim();
+  const reels = raw ? Number(raw) : null;
+  if (reels !== null && (!Number.isInteger(reels) || reels < 1 || reels > 60)) return { ok: false, message: "Reels per month should be a number like 4." };
+  const since = String(form.get("since") ?? "").trim() || null;
+  if (demoMode) return { ok: true, message: reels ? `On a ${reels}-reel monthly plan (preview mode, nothing stored).` : "Plan ended (preview mode, nothing stored)." };
+  const { error } = await supabaseAdmin().from("clients").update({ monthly_reels: reels, plan_since: reels ? since ?? new Date().toISOString().slice(0, 10) : null }).eq("id", id);
+  if (error) return { ok: false, message: /monthly_reels|plan_since/.test(error.message) ? "Run the monthly-plan SQL in Supabase first (I sent it in the chat)." : "Couldn't save. Try again." };
+  revalidatePath("/admin");
+  return { ok: true, message: reels ? `Saved: ${reels} reels a month. Their portal shows the plan now.` : "Plan ended." };
+}

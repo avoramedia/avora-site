@@ -9,7 +9,7 @@ import { shootMinutes, type Appt } from "@/lib/slots";
 import type { Busy } from "@/lib/slots";
 
 export type Status = "requested" | "scheduled" | "shot" | "editing" | "delivered" | "cancelled";
-export type Client = { id: string; email: string | null; name: string; phone: string | null; brokerage: string | null };
+export type Client = { id: string; email: string | null; name: string; phone: string | null; brokerage: string | null; monthly_reels?: number | null; plan_since?: string | null };
 export type Project = {
   id: string; client_id: string; address: string; sqft: number | null; package: string; add_ons: string[];
   status: Status; shoot_at: string | null; access_notes: string | null; drive_folder_id: string | null;
@@ -18,7 +18,7 @@ export type Project = {
 export type Viewer = { email: string; name: string; isAdmin: boolean; client: Client | null };
 
 // ---------- Demo data (used only when Supabase is not configured) ----------
-const demoClient: Client = { id: "demo-client", email: "agent@example.com", name: "Sample Agent", phone: null, brokerage: "Sample Realty" };
+const demoClient: Client = { id: "demo-client", email: "agent@example.com", name: "Sample Agent", phone: null, brokerage: "Sample Realty", monthly_reels: 4, plan_since: "2026-10-01" };
 const iso = (d: number, h = 10) => { const t = new Date(); t.setDate(t.getDate() + d); t.setUTCHours(h + 5, 0, 0, 0); return t.toISOString(); };
 const demoProjects: Project[] = [
   { id: "demo-1", client_id: "demo-client", address: listings[0].address, sqft: 2800, package: "Walkthrough + Agent + Drone", add_ons: [], status: "delivered", shoot_at: iso(-9), access_notes: null, drive_folder_id: null, delivered_at: iso(-6), created_at: iso(-14) },
@@ -131,11 +131,11 @@ export async function clientPortalForAdmin(clientId: string): Promise<{ client: 
   return { client: client as Client, projects: (data as Project[]) ?? [] };
 }
 
-export type ClientRow = Client & { projects: { id: string }[] };
+export type ClientRow = Client & { projects: { id: string; package: string; created_at: string; status: Status }[] };
 /** Every client with how many projects they have, for the admin Clients list. */
 export async function allClients(): Promise<ClientRow[]> {
-  if (demoMode) return [{ ...demoClient, projects: demoProjects }, { id: "demo-jody", email: null, name: "Jody Buck", phone: null, brokerage: null, projects: [{ id: "x" }, { id: "y" }, { id: "z" }] }];
-  const { data } = await supabaseAdmin().from("clients").select("id, email, name, phone, brokerage, projects(id)").order("name");
+  if (demoMode) return [{ ...demoClient, projects: demoProjects }, { id: "demo-jody", email: null, name: "Jody Buck", phone: null, brokerage: null, projects: ["x", "y", "z"].map((id) => ({ id, package: "Past project", created_at: iso(-40), status: "delivered" as Status })) }];
+  const { data } = await supabaseAdmin().from("clients").select("*, projects(id, package, created_at, status)").order("name");
   return (data as ClientRow[]) ?? [];
 }
 

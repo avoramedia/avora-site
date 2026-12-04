@@ -36,6 +36,7 @@ create table public.revision_requests (
   body text not null,
   created_at timestamptz not null default now()
 );
+create index on public.revision_requests (project_id);
 
 -- When a client signs in for the first time, link their auth user to the client row with the same email.
 create or replace function public.link_client_on_signup() returns trigger
@@ -44,6 +45,7 @@ begin
   update public.clients set user_id = new.id where lower(email) = lower(new.email) and user_id is null;
   return new;
 end $$;
+revoke execute on function public.link_client_on_signup() from public, anon, authenticated;
 create trigger on_auth_user_created after insert on auth.users
 for each row execute function public.link_client_on_signup();
 
@@ -52,10 +54,10 @@ alter table public.clients enable row level security;
 alter table public.projects enable row level security;
 alter table public.revision_requests enable row level security;
 
-create policy "own client row" on public.clients for select using (user_id = auth.uid());
+create policy "own client row" on public.clients for select using (user_id = (select auth.uid()));
 create policy "own projects" on public.projects for select
-  using (client_id in (select id from public.clients where user_id = auth.uid()));
+  using (client_id in (select id from public.clients where user_id = (select auth.uid())));
 create policy "own revisions read" on public.revision_requests for select
-  using (project_id in (select p.id from public.projects p join public.clients c on c.id = p.client_id where c.user_id = auth.uid()));
+  using (project_id in (select p.id from public.projects p join public.clients c on c.id = p.client_id where c.user_id = (select auth.uid())));
 create policy "own revisions write" on public.revision_requests for insert
-  with check (project_id in (select p.id from public.projects p join public.clients c on c.id = p.client_id where c.user_id = auth.uid()));
+  with check (project_id in (select p.id from public.projects p join public.clients c on c.id = p.client_id where c.user_id = (select auth.uid())));

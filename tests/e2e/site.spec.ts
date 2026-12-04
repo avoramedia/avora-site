@@ -383,3 +383,27 @@ test("admin can delete a project after confirming", async ({ page }) => {
   await row.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByText(/5944 Tomahawk St: Deleted/)).toBeVisible();
 });
+
+test("scripts: Drew writes each reel's script, the client approves or asks for changes", async ({ page }) => {
+  await page.goto("/portal/projects/demo-m1");
+  const s = page.locator("#scripts");
+  await expect(s.getByRole("tab", { name: /Reel 1 ✓/ })).toBeVisible();
+  await expect(s.getByRole("tab", { name: "Reel 2", selected: true })).toBeVisible();
+  const save = s.getByRole("button", { name: "Save Reel 2 script" });
+  await expect(save).toBeDisabled();
+  await s.getByLabel("Script").fill("HOOK: New hook");
+  await save.click();
+  await expect(s.getByRole("status")).toHaveText(/saved/);
+  await s.getByRole("tab", { name: "Reel 3" }).click();
+  await expect(s.getByText("Not written yet")).toBeVisible();
+
+  await page.goto("/portal/projects/demo-m1?as=client");
+  await expect(s.getByText("Market update: December")).toBeVisible();
+  await s.getByRole("button", { name: "Request changes" }).click();
+  await s.getByLabel("What should we change?").fill("Mention the open house");
+  await s.getByRole("button", { name: "Send changes" }).click();
+  await expect(s.getByRole("status")).toHaveText(/Sent/);
+  await s.getByRole("tab", { name: /Reel 1/ }).click();
+  await expect(s.getByText("Approved ✓")).toBeVisible();
+  await expect(s.getByRole("button", { name: "Approve script" })).toHaveCount(0);
+});

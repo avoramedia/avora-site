@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getViewer, projectForViewer, projectFiles, revisionsFor } from "@/lib/data";
+import { getViewer, projectForViewer, projectFiles, revisionsFor, scriptsFor } from "@/lib/data";
+import { Scripts } from "@/components/portal/Scripts";
 import { demoMode } from "@/lib/config";
 import { StatusTrack, fmtDate } from "@/components/portal/Status";
 import { Gallery, type GalleryGroup } from "@/components/portal/Gallery";
@@ -23,6 +24,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const p = await projectForViewer(id); // clients see their own; admins see any
   if (!p) notFound();
   const revisions = await revisionsFor(p.id, viewer.isAdmin);
+  const scripts = p.kind === "monthly" ? await scriptsFor(p.id) : [];
 
   let groups: GalleryGroup[] = [];
   let filesError = false;
@@ -83,6 +85,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <Gallery groups={groups} title={p.address} projectId={p.id} notes={revisions} canComment={!viewer.isAdmin && !preview} />
         )}
       </section>
+
+      {p.kind === "monthly" && <Scripts projectId={p.id} total={p.reels_total ?? 0} scripts={scripts} mode={viewer.isAdmin ? "edit" : preview ? "readonly" : "review"} />}
 
       {viewer.isAdmin ? (
         <section className="mt-20 max-w-2xl">

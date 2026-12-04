@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { esc, sendEmail } from "@/lib/email";
 import { clock } from "@/components/portal/clock";
 import { demoMode, env } from "@/lib/config";
-import { supabaseUser } from "@/lib/supabase/server";
+import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
 import { getViewer, myProject } from "@/lib/data";
 
 export async function sendLoginLink(_: unknown, form: FormData) {
@@ -74,4 +74,31 @@ export async function addTimedNote(projectId: string, fileId: string, fileName: 
   await sendEmail(env.notifyEmail, `Change request at ${clock(at)}: ${p.address}`, `<p><b>${esc(fileName)}</b> at <b>${clock(at)}</b></p><p>${esc(body).replace(/\n/g, "<br>")}</p><p><a href="${env.siteUrl}/portal/projects/${p.id}">Open the project</a></p>`);
   revalidatePath(`/portal/projects/${p.id}`);
   return { ok: true, message: "Note added." };
+}
+
+/** Script for one reel of a monthly project. Drew writes it; the client approves it or asks for changes. */
+export async function saveScript(projectId: string, reelNo: number, title: string, body: string) {
+  const v = await getViewer();
+  if (!v?.isAdmin) return { ok: false, message: "Not allowed." };
+  if (demoMode) return { ok: true, message: "Script saved (demo)." };
+  const { error } = await supabaseAdmin().from("reel_scripts").upsert(
+    { project_id: projectId, reel_no: reelNo, title: title.trim() || null, body, approved_at: null, client_note: null, updated_at: new Date().toISOString() },
+    { onConflict: "project_id,reel_no" });
+  if (error) return { ok: false, message: /reel_scripts/.test(error.message) ? "Run the scripts SQL in Supabase first (I sent it in the chat)." : "Couldn't save. Try again." };
+  revalidatePath(`/portal/projects/${projectId}`);
+  return { ok: true, message: "Script saved. The client can read it now." };
+}
+
+export async function reviewScript(projectId: string, reelNo: number, approve: boolean, note: string) {
+  note = note.trim();
+  if (!approve && note.length < 2) return { ok: false, message: "Write what you'd like changed." };
+  if (demoMode) return { ok: true, message: approve ? "Approved (demo)." : "Sent (demo)." };
+  const p = await myProject(projectId);
+  if (!p) return { ok: false, message: "Project not found." };
+  const { error } = await supabaseAdmin().from("reel_scripts").update({ approved_at: approve ? new Date().toISOString() : null, client_note: approve ? null : note }).eq("project_id", p.id).eq("reel_no", reelNo);
+  if (error) return { ok: false, message: "Couldn't save. Try again." };
+  await sendEmail(env.notifyEmail, approve ? `Script approved: Reel ${reelNo} · ${p.address}` : `Script changes: Reel ${reelNo} · ${p.address}`,
+    `<p>${approve ? "Approved ✓" : esc(note).replace(/\n/g, "<br>")}</p><p><a href="${env.siteUrl}/portal/projects/${p.id}#scripts">Open the scripts</a></p>`);
+  revalidatePath(`/portal/projects/${p.id}`);
+  return { ok: true, message: approve ? "Approved. Thanks!" : "Sent to Drew." };
 }

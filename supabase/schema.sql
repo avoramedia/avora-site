@@ -121,3 +121,18 @@ alter table public.projects
   add column reels_total int check (reels_total is null or reels_total > 0),
   add column reels_done int not null default 0 check (reels_done >= 0);
 create unique index projects_one_monthly_per_month on public.projects (client_id, plan_month) where kind = 'monthly';
+
+-- Reel scripts for monthly projects (Drew writes, client approves). Server-side access only.
+create table if not exists public.reel_scripts (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects(id) on delete cascade,
+  reel_no int not null check (reel_no > 0),
+  title text,
+  body text not null default '',
+  approved_at timestamptz,
+  client_note text,
+  updated_at timestamptz not null default now(),
+  unique (project_id, reel_no)
+);
+alter table public.reel_scripts enable row level security;
+grant select, insert, update, delete on public.reel_scripts to service_role;

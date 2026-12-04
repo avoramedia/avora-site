@@ -50,6 +50,7 @@ export function ProjectRow({ p }: { p: Project }) {
         <div className="flex items-center gap-2">
           {notes > 0 && <a href={`/portal/projects/${p.id}`} className="rounded-full bg-ivory px-3 py-1 text-xs font-medium text-ink">{notes} change {notes === 1 ? "request" : "requests"}</a>}
           {folder && <a href={folder} target="_blank" rel="noreferrer" className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-ivory">Drive ↗</a>}
+          {monthly && <a href={`/portal/projects/${p.id}#scripts`} className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-ivory">Scripts</a>}
           {revising && (
             <button type="submit" formAction={sendRev} disabled={sendingRev} className="rounded-full bg-orange-300/15 px-3 py-1 text-xs text-orange-100 hover:bg-orange-300/25">{sendingRev ? "Sending…" : "✓ Revision delivered"}</button>
           )}

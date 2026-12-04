@@ -90,6 +90,18 @@ export async function revisionsFor(projectId: string, asAdmin: boolean): Promise
   return (data as Revision[]) ?? [];
 }
 
+export type Script = { reel_no: number; title: string | null; body: string; approved_at: string | null; client_note: string | null; updated_at: string };
+
+/** Scripts for a monthly project's reels. Callers check the viewer may see the project first. */
+export async function scriptsFor(projectId: string): Promise<Script[]> {
+  if (demoMode) return projectId === "demo-m1" ? [
+    { reel_no: 1, title: "3 things buyers miss on a first tour", body: "HOOK: \"Most buyers miss these 3 things...\"\n\n1. Water stains on the ceiling\n2. The age of the HVAC\n3. Where the sun hits in the afternoon\n\nCTA: Follow for more first-time buyer tips.", approved_at: iso(-2), client_note: null, updated_at: iso(-3) },
+    { reel_no: 2, title: "Market update: December", body: "HOOK: \"Rates just moved. Here's what it means for you.\"\n\n(Talking head, B-roll of listings)", approved_at: null, client_note: null, updated_at: iso(-1) },
+  ] : [];
+  const { data } = await supabaseAdmin().from("reel_scripts").select("reel_no, title, body, approved_at, client_note, updated_at").eq("project_id", projectId).order("reel_no");
+  return (data as Script[]) ?? [];
+}
+
 export async function allProjects(): Promise<Project[]> {
   if (demoMode) {
     const jody: Client = { id: "demo-jody", email: null, name: "Jody Buck", phone: null, brokerage: null };

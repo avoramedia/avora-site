@@ -61,3 +61,10 @@ create policy "own revisions read" on public.revision_requests for select
   using (project_id in (select p.id from public.projects p join public.clients c on c.id = p.client_id where c.user_id = (select auth.uid())));
 create policy "own revisions write" on public.revision_requests for insert
   with check (project_id in (select p.id from public.projects p join public.clients c on c.id = p.client_id where c.user_id = (select auth.uid())));
+
+-- Newer Supabase projects don't expose new tables to the API automatically. Grant only what the site uses; RLS above still limits rows.
+grant select, insert, update, delete on public.clients, public.projects, public.revision_requests to service_role;
+grant select on public.clients, public.projects, public.revision_requests to authenticated;
+grant insert on public.revision_requests to authenticated;
+revoke truncate, trigger, references on public.clients, public.projects, public.revision_requests from anon, authenticated;
+grant usage on type public.project_status to authenticated, service_role;

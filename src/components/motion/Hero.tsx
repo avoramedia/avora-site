@@ -23,7 +23,7 @@ export function Hero({ reel, light, poster }: { reel: string; light: string; pos
       <motion.div style={{ opacity: dim }} className="absolute inset-0 bg-ink" />
       <div className="absolute inset-0 bg-gradient-to-t from-ink via-transparent to-ink/30" />
       <motion.div style={{ y, opacity: fade }} className="relative mx-auto w-full max-w-7xl px-5 pb-16 md:px-8 md:pb-24">
-        <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.1 }} className="eyebrow">House tours · Social reels · Monthly content</motion.p>
+        <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.1 }} className="eyebrow">House tours · Brand content · Monthly plans</motion.p>
         <h1 className="display mt-5 max-w-5xl text-[16vw] md:text-[9.5rem]"><HeroTitle /></h1>
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.9, ease: [0.2, 0.7, 0.2, 1] }} className="mt-8 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <p className="max-w-md text-lg text-ivory/80">Cinematic house tours and scroll-stopping reels for agents and businesses. Book online and get every file in your own Avora portal.</p>

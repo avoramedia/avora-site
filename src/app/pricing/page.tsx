@@ -27,7 +27,7 @@ export default function Pricing() {
 
       <section className="mt-24 grid gap-14 md:grid-cols-2">
         <div>
-          <h2 className="display text-3xl md:text-4xl">Single videos</h2>
+          <h2 className="display text-3xl md:text-4xl">Brand content</h2>
           <ul className="mt-6 divide-y divide-line border-y border-line">
             {singleVideos.map((v) => (
               <li key={v.name} className="flex items-baseline justify-between gap-6 py-4">

@@ -8,7 +8,7 @@ export function Footer() {
       <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-4 md:px-8">
         <div className="md:col-span-2">
           <div className="flex items-center gap-3"><Logo /><span className="font-[family-name:var(--font-display)] text-base font-black italic tracking-[0.08em]">AVORA MEDIA</span></div>
-          <p className="mt-5 max-w-sm text-mist">Visuals that convert. House tours, social reels and monthly content for agents and businesses. {brand.serviceArea}</p>
+          <p className="mt-5 max-w-sm text-mist">Visuals that convert. House tours, brand content and monthly content for agents and businesses. {brand.serviceArea}</p>
         </div>
         <div>
           <p className="eyebrow">Site</p>

@@ -10,7 +10,7 @@ const display = Archivo({ variable: "--font-display", weight: ["800", "900"], st
 
 export const metadata: Metadata = {
   title: "Avora Media | Visuals that convert",
-  description: "Cinematic house tours, social reels and monthly content plans for agents and businesses in Maryland. Book online and get every file in your private client portal.",
+  description: "Cinematic house tours, brand content and monthly content plans for agents and businesses in Maryland. Book online and get every file in your private client portal.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

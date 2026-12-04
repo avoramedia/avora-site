@@ -14,7 +14,7 @@ describe("price sheet", () => {
     expect(monthlyPlans.map((p) => p.price)).toEqual(["$750", "$1,350", "$2,100"]);
   });
   it("booking menu offers every content type, with house tours under Real Estate", () => {
-    expect(bookingMenu.map((c) => c.title)).toEqual(["Real Estate", "Social Reels", "Monthly Content", "Brand Content"]);
+    expect(bookingMenu.map((c) => c.title)).toEqual(["Real Estate", "Brand Content", "Monthly Content"]);
     expect(JSON.stringify(bookingMenu)).not.toMatch(/Bundle|Editing/);
     expect(bookingMenu[0].options.map((o) => o.price)).toEqual(["$300", "$400", "$400", "$475"]);
   });

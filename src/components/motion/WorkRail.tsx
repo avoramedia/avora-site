@@ -59,18 +59,30 @@ function Card({ item, index, withSound, onSound }: { item: WorkItem; index: numb
   const v = useRef<HTMLVideoElement>(null);
   const visible = useRef(false);
 
-  // Muted preview loop while on screen; pause when scrolled away.
+  const soundRef = useRef(withSound);
+  const onSoundRef = useRef(onSound);
+  soundRef.current = withSound;
+  onSoundRef.current = onSound;
+
+  // Muted preview loop while on screen; pause (and drop the sound) only once it has fully left the screen.
   useEffect(() => {
     const el = v.current;
     if (!el) return;
+    let away = 0;
     const io = new IntersectionObserver(([e]) => {
       visible.current = e.isIntersecting;
-      if (e.isIntersecting) el.play().catch(() => {});
-      else { el.pause(); if (withSound) onSound(false); }
-    }, { threshold: 0.5 });
+      window.clearTimeout(away);
+      if (e.isIntersecting) { el.play().catch(() => {}); return; }
+      // Ignore brief exits (fast flicks, scroll settling); act once it has stayed off screen.
+      away = window.setTimeout(() => {
+        if (visible.current) return;
+        el.pause();
+        if (soundRef.current) onSoundRef.current(false);
+      }, 400);
+    }, { threshold: 0 });
     io.observe(el);
-    return () => io.disconnect();
-  }, [withSound, onSound]);
+    return () => { io.disconnect(); window.clearTimeout(away); };
+  }, []);
 
   // Switch between the short silent loop and the full film with sound.
   useEffect(() => {

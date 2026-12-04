@@ -64,7 +64,7 @@ test("a client can book a shoot end to end (preview mode)", async ({ page }) => 
 
 test("every content type can be chosen, each with its own options", async ({ page }) => {
   await page.goto("/book");
-  for (const [type, label, option] of [["Social Reels", "Option", "Signature Reel + Drone"], ["Monthly Content", "Plan", /Growth plan/], ["Brand Content", "Option", "Try-it Video (new businesses)"]] as const) {
+  for (const [type, label, option] of [["Brand Content", "Option", "Signature Reel + Drone"], ["Monthly Content", "Plan", /Growth plan/], ["Brand Content", "Option", "Try-it Video (new businesses)"]] as const) {
     await page.getByText(type, { exact: true }).click();
     const sel = page.getByLabel(label, { exact: true });
     await expect(sel).toBeVisible();
@@ -116,10 +116,10 @@ test("admin can open and save a project (preview mode)", async ({ page }) => {
 
 test("services: each option books straight into the right choice", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("tab", { name: /Social Reels/ }).click();
+  await page.getByRole("tab", { name: /Brand Content/ }).click();
   await page.getByRole("tabpanel").locator("li", { hasText: "Signature Reel + Drone" }).getByRole("link", { name: "Book" }).click();
   await expect(page).toHaveURL(/\/book/);
-  await expect(page.getByRole("radio", { name: /Social Reels/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Brand Content/ })).toBeChecked();
   await expect(page.getByLabel("Option", { exact: true })).toHaveValue("Signature Reel + Drone");
 });
 
@@ -132,7 +132,7 @@ test("work films are vertical, loop silently, and unmute in place (no full scree
   expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
   await card.getByRole("button", { name: /with sound/ }).click();
   await expect(card.getByRole("button", { name: /Mute 217 Steed Ln/ })).toBeVisible();
-  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // Turning on another film's sound mutes the first.
   const other = page.locator("article", { hasText: "5944 Tomahawk St" });

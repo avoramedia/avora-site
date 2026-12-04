@@ -50,8 +50,7 @@ export const clientLogos = [
 
 export const services = [
   { title: "House Tours", body: "Cinematic walkthrough films with gimbal movement, graded and cut to music. Add drone or put the agent on camera.", from: "$300" },
-  { title: "Signature Reels", body: "Vertical reels built for Instagram and TikTok, for listings, agents and businesses. Drone available.", from: "$325" },
-  { title: "Monthly Content Plans", body: "A steady stream of reels every month for agents and businesses, with a quarterly brand video on Pro.", from: "$750/mo" },
+    { title: "Monthly Content Plans", body: "A steady stream of reels every month for agents and businesses, with a quarterly brand video on Pro.", from: "$750/mo" },
   { title: "Agent on Camera", body: "Put yourself in the tour. Intros and walk-and-talks that build your personal brand with every listing.", from: "$400" },
   { title: "Brand Content", body: "Content and commercials for local businesses. Start with a try-it video, credited to your first month on a plan.", from: "$250" },
 ];
@@ -114,15 +113,14 @@ export type BookCategory = { key: string; title: string; blurb: string; needsSho
 export const bookingMenu: BookCategory[] = [
   { key: "real-estate", title: "Real Estate", blurb: "Cinematic house tours, with drone and agent on camera options.", needsShoot: true, askSize: true,
     options: packages.map((p) => ({ name: p.name, price: p.price })), note: `Homes over ${largeHomeFee.threshold} add ${largeHomeFee.price.replace("+", "")}.` },
-  { key: "reels", title: "Social Reels", blurb: "Vertical reels for agents and businesses, made for Instagram and TikTok.", needsShoot: true,
+  { key: "brand", title: "Brand Content", blurb: "Social reels and content for businesses and agents, made for Instagram and TikTok.", needsShoot: true,
     options: [
       { name: "Signature Reel", price: "$325" },
       { name: "Signature Reel + Drone", price: "$425" },
-    ] },
+      { name: "Try-it Video (new businesses)", price: "$250" },
+    ], note: "New business? The try-it video is credited to your first month if you sign up for a monthly plan." },
   { key: "plans", title: "Monthly Content", blurb: "Reels every month for agents and businesses. 3-month minimum.", needsShoot: true,
     options: monthlyPlans.map((p) => ({ name: `${p.name} plan: ${p.items.join(" + ")}`, price: `${p.price}${p.per}` })), note: "Pick a time for your first shoot. We'll plan the rest of the month together." },
-  { key: "brand", title: "Brand Content", blurb: "Content and commercials for local businesses. New clients start with a try-it video.", needsShoot: true,
-    options: [{ name: "Try-it Video (new businesses)", price: "$250" }], note: "Credited to your first month if you sign up for a monthly plan." },
 ];
 
 export const bookableNames = bookingMenu.flatMap((c) => c.options.map((o) => o.name));

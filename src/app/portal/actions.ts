@@ -13,9 +13,9 @@ export async function sendLoginLink(_: unknown, form: FormData) {
   if (demoMode) redirect("/portal");
   const sb = await supabaseUser();
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: `${env.siteUrl}/auth/callback`, shouldCreateUser: true } });
-  if (error?.code === "over_email_send_rate_limit") return { ok: false, message: "A link was sent a moment ago. Use the newest email, or wait a minute and try again." };
+  if (error?.code === "over_email_send_rate_limit") return { ok: false, email, message: "A link was sent a moment ago. Use the newest email, or wait a minute and try again." };
   if (error) return { ok: false, message: "We couldn't send the link. Try again in a minute." };
-  return { ok: true, message: `Check ${email} for your sign-in link.` };
+  return { ok: true, email, message: `Check ${email} for your sign-in link.` };
 }
 
 // Admin-only password sign-in. Clients keep using email links.

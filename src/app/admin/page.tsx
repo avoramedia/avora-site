@@ -5,6 +5,7 @@ import { Clients } from "./Clients";
 import { demoMode, driveEnabled } from "@/lib/config";
 import { packages } from "@/content/site";
 import { Board } from "./Board";
+import { inRevision } from "@/lib/revision";
 import { fmtDate } from "@/components/portal/Status";
 import { AddProject } from "./AddProject";
 import { SetPassword } from "./SetPassword";
@@ -29,7 +30,7 @@ export default async function Admin() {
   const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/New_York" }).format(now));
   const hello = hour < 12 ? "Good morning." : hour < 17 ? "Good afternoon." : "Good evening.";
   const today = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/New_York" }).format(now);
-  const openNotes = all.reduce((n, p) => n + (p.status !== "delivered" || p.revision_requests?.length ? p.revision_requests?.length ?? 0 : 0), 0);
+  const openNotes = all.filter(inRevision).length;
   return (
     <main className="relative mx-auto max-w-7xl px-5 pb-24 pt-28 md:px-8 md:pt-36">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[32rem] bg-[radial-gradient(60%_50%_at_20%_10%,rgba(125,211,252,0.08),transparent),radial-gradient(50%_40%_at_85%_0%,rgba(240,171,252,0.07),transparent)]" />
@@ -37,7 +38,7 @@ export default async function Admin() {
         <div>
           <p className="eyebrow">Studio · {today}</p>
           <h1 className="display mt-3 text-5xl md:text-7xl"><em>{hello}</em></h1>
-          <p className="mt-3 text-mist">Bookings and deliveries, all in one place.{openNotes ? ` ${openNotes} change ${openNotes === 1 ? "request" : "requests"} waiting.` : ""}</p>
+          <p className="mt-3 text-mist">Bookings and deliveries, all in one place.{openNotes ? ` ${openNotes} ${openNotes === 1 ? "project needs" : "projects need"} a revision.` : ""}</p>
         </div>
         <a href="/portal" className="rounded-full border border-line px-5 py-2.5 text-sm text-mist hover:text-ivory">Client view ↗</a>
       </div>

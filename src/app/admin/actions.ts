@@ -157,3 +157,17 @@ export async function addToCalendar(id: string, _: unknown, __?: FormData) {
   revalidatePath("/admin");
   return { ok: true, message: "Added to your calendar in red." };
 }
+
+/** Drew re-delivered after a change request: the project leaves Revision and the client gets an email. */
+export async function revisionDelivered(id: string, _: unknown, __?: FormData) {
+  await requireAdmin();
+  if (demoMode) return { ok: true, message: "Revision delivered (preview mode, nothing stored)." };
+  const db = supabaseAdmin();
+  const { data: p, error } = await db.from("projects").update({ delivered_at: new Date().toISOString(), status: "delivered" }).eq("id", id).select("address, clients(name, email)").single();
+  if (error || !p) return { ok: false, message: "Couldn't save. Try again." };
+  const c = p.clients as unknown as { name: string; email: string | null } | null;
+  if (c?.email) await sendEmail(c.email, `Your revision is ready: ${p.address}`,
+    `<p>Hi ${esc(c.name.split(" ")[0])},</p><p>Your changes for <b>${esc(p.address)}</b> are done.</p><p><a href="${env.siteUrl}/portal/projects/${id}">See the updated files</a></p><p>Avora Media</p>`);
+  revalidatePath("/admin");
+  return { ok: true, message: c?.email ? "Marked done. Client emailed." : "Marked done." };
+}

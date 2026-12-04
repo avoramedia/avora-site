@@ -14,7 +14,7 @@ export function Footer() {
           <p className="eyebrow">Site</p>
           <ul className="mt-4 space-y-2 text-mist">
             <li><Link href="/#work" className="hover:text-ivory">Work</Link></li>
-            <li><Link href="/pricing" className="hover:text-ivory">Pricing</Link></li>
+            <li><Link href="/#services" className="hover:text-ivory">Pricing</Link></li>
             <li><Link href="/book" className="hover:text-ivory">Book a shoot</Link></li>
             <li><Link href="/portal" className="hover:text-ivory">Client login</Link></li>
           </ul>

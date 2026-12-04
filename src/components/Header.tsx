@@ -6,8 +6,7 @@ import { signOut } from "@/app/portal/actions";
 
 const nav = [
   { href: "/#work", label: "Work" },
-  { href: "/#services", label: "Services" },
-  { href: "/pricing", label: "Pricing" },
+  { href: "/#services", label: "Pricing" },
   { href: "/#process", label: "Process" },
   { href: "/#faq", label: "FAQ" },
 ];

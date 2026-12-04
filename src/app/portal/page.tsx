@@ -3,7 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getViewer, myProjects } from "@/lib/data";
 import { demoMode } from "@/lib/config";
-import { StatusPill, StatusTrack, fmtDate } from "@/components/portal/Status";
+import { StatusTrack, fmtDate } from "@/components/portal/Status";
+import { Library } from "@/components/portal/Library";
+import { inRevision } from "@/lib/revision";
 import { signOut } from "./actions";
 
 export const metadata = { title: "Your projects | Avora Media" };
@@ -13,59 +15,47 @@ export default async function Portal() {
   const viewer = await getViewer();
   if (!viewer) redirect("/portal/login");
   const projects = await myProjects();
-  const upcoming = projects.filter((p) => p.status !== "delivered" && p.status !== "cancelled");
-  const delivered = projects.filter((p) => p.status === "delivered");
+  const now = Date.now();
+  const active = projects.filter((p) => (p.status !== "delivered" && p.status !== "cancelled") || inRevision(p));
+  const ready = projects.filter((p) => p.status === "delivered" && !inRevision(p));
+  // The one thing to look at first: the next shoot, else whatever is being edited.
+  const next = active.filter((p) => p.shoot_at && Date.parse(p.shoot_at) > now).sort((a, b) => Date.parse(a.shoot_at!) - Date.parse(b.shoot_at!))[0] ?? active[0];
   const first = viewer.name.includes("@") ? null : viewer.name.split(" ")[0];
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 pt-28 md:px-8 md:pt-36">
-      {demoMode && <p className="mb-8 rounded-xl border border-silver/40 px-4 py-3 text-sm text-silver">Preview mode with sample projects. Real client data appears once the portal is connected.</p>}
+    <main className="relative mx-auto max-w-6xl px-5 pb-24 pt-28 md:px-8 md:pt-36">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[30rem] bg-[radial-gradient(55%_50%_at_15%_5%,rgba(110,231,183,0.07),transparent),radial-gradient(45%_40%_at_90%_0%,rgba(125,211,252,0.07),transparent)]" />
+      {demoMode && <p className="mb-8 rounded-2xl border border-silver/40 px-4 py-3 text-sm text-silver">Preview mode with sample projects. Real client data appears once the portal is connected.</p>}
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div>
           <p className="eyebrow">Client portal</p>
-          <h1 className="display mt-3 text-5xl md:text-7xl">{first ? `Hi, ${first}.` : "Welcome back."}</h1>
+          <h1 className="display mt-3 text-5xl md:text-7xl">{first ? <>Hi, <em>{first}.</em></> : <>Welcome <em>back.</em></>}</h1>
+          <p className="mt-3 text-mist">
+            {ready.length} {ready.length === 1 ? "listing" : "listings"} ready to download{active.length ? ` · ${active.length} in progress` : ""}
+          </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-3 whitespace-nowrap">
           {viewer.isAdmin && <Link href="/admin" className="rounded-full border border-line px-5 py-3 text-sm hover:border-ivory">Admin</Link>}
-          <Link href="/book" className="rounded-full bg-ivory px-6 py-3 text-sm font-medium text-ink">Book a new shoot</Link>
+          <Link href="/book" className="press shine rounded-full bg-ivory px-6 py-3 text-sm font-medium text-ink">Book a new shoot</Link>
           <form action={signOut}><button className="rounded-full px-4 py-3 text-sm text-mist hover:text-ivory">Sign out</button></form>
         </div>
       </div>
 
-      <section className="mt-16">
-        <h2 className="text-sm text-mist">In progress</h2>
-        {upcoming.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-dashed border-line p-8 text-mist">Nothing scheduled. <Link href="/book" className="text-ivory underline underline-offset-4">Book your next shoot</Link>.</p>
-        ) : (
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {upcoming.map((p) => (
-              <Link key={p.id} href={`/portal/projects/${p.id}`} className="rounded-2xl border border-line bg-coal p-6 transition-colors hover:border-mist">
-                <div className="flex items-start justify-between gap-4">
-                  <div><h3 className="text-xl">{p.address}</h3><p className="mt-1 text-sm text-mist">{p.package} · {fmtDate(p.shoot_at)}</p></div>
-                  <StatusPill status={p.status} />
-                </div>
-                <div className="mt-6"><StatusTrack status={p.status} /></div>
-              </Link>
-            ))}
+      {next && (
+        <Link href={`/portal/projects/${next.id}`} className="group mt-12 block rounded-3xl border border-line bg-gradient-to-br from-coal via-coal to-ink p-6 transition-colors hover:border-zinc-500 md:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-[0.25em] text-mist">Up next</p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight md:text-4xl">{next.address}</h2>
+              <p className="mt-1 text-mist">{next.package} · {fmtDate(next.shoot_at)}</p>
+            </div>
+            <span className="text-2xl text-mist transition-transform group-hover:translate-x-1">→</span>
           </div>
-        )}
-      </section>
+          <div className="mt-8"><StatusTrack status={next.status} /></div>
+        </Link>
+      )}
 
-      <section className="mt-16">
-        <h2 className="text-sm text-mist">Delivered</h2>
-        {delivered.length === 0 ? (
-          <p className="mt-4 text-mist">Your finished films and reels will appear here.</p>
-        ) : (
-          <div className="mt-4 divide-y divide-line border-y border-line">
-            {delivered.map((p) => (
-              <Link key={p.id} href={`/portal/projects/${p.id}`} className="flex items-center justify-between gap-4 py-5 hover:text-silver">
-                <div><h3 className="text-lg">{p.address}</h3><p className="text-sm text-mist">{p.package} · delivered {fmtDate(p.delivered_at, false)}</p></div>
-                <span className="text-sm">View files →</span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
+      <Library projects={projects} />
     </main>
   );
 }

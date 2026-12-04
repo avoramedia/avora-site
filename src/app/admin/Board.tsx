@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import type { Project } from "@/lib/data";
 import { ProjectRow } from "./ProjectRow";
 import { tone } from "./look";
+import { inRevision } from "@/lib/revision";
 
 type Lane = { key: string; title: string; status: string; list: Project[]; empty: string };
 
@@ -13,8 +14,8 @@ export function Board({ projects }: { projects: Project[] }) {
     { key: "new", title: "New requests", status: "requested", list: projects.filter((p) => p.status === "requested"), empty: "No new requests. Inbox zero." },
     { key: "up", title: "Upcoming shoots", status: "scheduled", list: projects.filter((p) => p.status === "scheduled"), empty: "Nothing on the calendar yet." },
     { key: "edit", title: "In editing", status: "editing", list: projects.filter((p) => p.status === "shot" || p.status === "editing"), empty: "Nothing in the edit bay." },
-    { key: "fix", title: "Change requests", status: "requested", list: projects.filter((p) => p.status === "delivered" && p.revision_requests?.length), empty: "" },
-    { key: "done", title: "Delivered", status: "delivered", list: projects.filter((p) => p.status === "delivered" && !p.revision_requests?.length).reverse(), empty: "Nothing delivered yet." },
+    { key: "fix", title: "In revision", status: "revision", list: projects.filter(inRevision), empty: "" },
+    { key: "done", title: "Delivered", status: "delivered", list: projects.filter((p) => p.status === "delivered" && !inRevision(p)).reverse(), empty: "Nothing delivered yet." },
   ];
   const [only, setOnly] = useState<string | null>(null);
   const shown = (only ? lanes.filter((l) => l.key === only || (only === "done" && l.key === "fix")) : lanes).filter((l) => l.key !== "fix" || l.list.length);

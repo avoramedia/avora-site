@@ -32,10 +32,10 @@ export default function Home() {
         <div className="mx-auto max-w-7xl px-5 py-24 md:px-8 md:py-36">
           <Reveal className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
-              <p className="eyebrow">Services</p>
+              <p className="eyebrow">Services &amp; pricing</p>
               <h2 className="display mt-4 max-w-4xl text-5xl md:text-7xl">Built to <em>scale</em> your story.</h2>
             </div>
-            <p className="max-w-sm text-mist">Pick a service, choose an option, and book it in one tap. <Link href="/pricing" className="text-ivory underline underline-offset-4">Full pricing</Link></p>
+            <p className="max-w-sm text-mist">Pick a service, choose an option, and book it in one tap.</p>
           </Reveal>
           <Reveal delay={100}><ServicesTabs menu={bookingMenu} details={optionDetails} /></Reveal>
         </div>

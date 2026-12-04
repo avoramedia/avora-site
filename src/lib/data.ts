@@ -13,7 +13,7 @@ export type Client = { id: string; email: string | null; name: string; phone: st
 export type Project = {
   id: string; client_id: string; address: string; sqft: number | null; package: string; add_ons: string[];
   status: Status; shoot_at: string | null; access_notes: string | null; drive_folder_id: string | null;
-  delivered_at: string | null; created_at: string; calendar_event_id?: string | null; clients?: Client; revision_requests?: { id: string }[];
+  delivered_at: string | null; created_at: string; calendar_event_id?: string | null; clients?: Client; revision_requests?: { id: string; created_at?: string }[];
 };
 export type Viewer = { email: string; name: string; isAdmin: boolean; client: Client | null };
 
@@ -45,16 +45,16 @@ export async function getViewer(): Promise<Viewer | null> {
 
 // ---------- Client side ----------
 export async function myProjects(): Promise<Project[]> {
-  if (demoMode) return demoProjects;
+  if (demoMode) return demoProjects.map((p) => ({ ...p, revision_requests: p.id === "demo-1" ? [{ id: "r1", created_at: iso(-5) }] : [] }));
   const sb = await supabaseUser();
-  const { data } = await sb.from("projects").select("*").order("created_at", { ascending: false });
+  const { data } = await sb.from("projects").select("*, revision_requests(id, created_at)").order("created_at", { ascending: false });
   return (data as Project[]) ?? [];
 }
 
 export async function myProject(id: string): Promise<Project | null> {
-  if (demoMode) return demoProjects.find((p) => p.id === id) ?? null;
+  if (demoMode) { const p = demoProjects.find((x) => x.id === id); return p ? { ...p, revision_requests: p.id === "demo-1" ? [{ id: "r1", created_at: iso(-5) }] : [] } : null; }
   const sb = await supabaseUser();
-  const { data } = await sb.from("projects").select("*").eq("id", id).maybeSingle();
+  const { data } = await sb.from("projects").select("*, revision_requests(id, created_at)").eq("id", id).maybeSingle();
   return (data as Project) ?? null;
 }
 
@@ -91,9 +91,9 @@ export async function allProjects(): Promise<Project[]> {
   if (demoMode) {
     const jody: Client = { id: "demo-jody", email: null, name: "Jody Buck", phone: null, brokerage: null };
     const past = ["1161 Green Holly Dr", "127 Cresston Rd", "402 Linden Ave"].map((address, i): Project => ({ id: `demo-past-${i}`, client_id: jody.id, address, sqft: null, package: "Past project", add_ons: [], status: "delivered", shoot_at: null, access_notes: null, drive_folder_id: null, delivered_at: iso(-30 - i * 7), created_at: iso(-40), clients: jody, revision_requests: [] }));
-    return [...demoProjects.map((p) => ({ ...p, clients: demoClient, revision_requests: p.id === "demo-1" ? [{ id: "r1" }] : [] })), ...past];
+    return [...demoProjects.map((p) => ({ ...p, clients: demoClient, revision_requests: p.id === "demo-1" ? [{ id: "r1", created_at: iso(-5) }] : [] })), ...past];
   }
-  const { data } = await supabaseAdmin().from("projects").select("*, clients(*), revision_requests(id)").order("shoot_at", { ascending: true, nullsFirst: true });
+  const { data } = await supabaseAdmin().from("projects").select("*, clients(*), revision_requests(id, created_at)").order("shoot_at", { ascending: true, nullsFirst: true });
   return (data as Project[]) ?? [];
 }
 
@@ -130,7 +130,7 @@ export async function projectForViewer(id: string): Promise<Project | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
   if (viewer.isAdmin && !demoMode) {
-    const { data } = await supabaseAdmin().from("projects").select("*").eq("id", id).maybeSingle();
+    const { data } = await supabaseAdmin().from("projects").select("*, revision_requests(id, created_at)").eq("id", id).maybeSingle();
     return (data as Project) ?? null;
   }
   return myProject(id);

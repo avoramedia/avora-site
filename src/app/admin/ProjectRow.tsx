@@ -1,7 +1,8 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { addToCalendar, updateProject } from "./actions";
+import { addToCalendar, revisionDelivered, updateProject } from "./actions";
+import { inRevision, openRevisions } from "@/lib/revision";
 import type { Project } from "@/lib/data";
 import { toEasternLocal } from "@/lib/slots";
 import { fmtDate } from "@/components/portal/Status";
@@ -16,8 +17,10 @@ export function ProjectRow({ p }: { p: Project }) {
   const [dirty, setDirty] = useState(false);
   const [status, setStatus] = useState(p.status);
   useEffect(() => { if (state?.ok) setDirty(false); }, [state]);
-  const t = tone[status] ?? tone.requested;
-  const notes = p.revision_requests?.length ?? 0;
+  const [rev, sendRev, sendingRev] = useActionState(revisionDelivered.bind(null, p.id), null);
+  const revising = status === "delivered" && inRevision(p) && !rev?.ok;
+  const t = tone[revising ? "revision" : status] ?? tone.requested;
+  const notes = revising ? openRevisions(p) : p.revision_requests?.length ?? 0;
   const folder = p.drive_folder_id ? `https://drive.google.com/drive/folders/${p.drive_folder_id}` : "";
   return (
     <motion.form layout action={action} onChange={() => setDirty(true)}
@@ -36,6 +39,9 @@ export function ProjectRow({ p }: { p: Project }) {
         <div className="flex items-center gap-2">
           {notes > 0 && <a href={`/portal/projects/${p.id}`} className="rounded-full bg-ivory px-3 py-1 text-xs font-medium text-ink">{notes} change {notes === 1 ? "request" : "requests"}</a>}
           {folder && <a href={folder} target="_blank" rel="noreferrer" className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-ivory">Drive ↗</a>}
+          {revising && (
+            <button type="submit" formAction={sendRev} disabled={sendingRev} className="rounded-full bg-orange-300/15 px-3 py-1 text-xs text-orange-100 hover:bg-orange-300/25">{sendingRev ? "Sending…" : "✓ Revision delivered"}</button>
+          )}
           {p.status === "scheduled" && p.shoot_at && !p.calendar_event_id && !cal?.ok && (
             <button type="submit" formAction={addCal} disabled={adding} className="rounded-full bg-red-400/15 px-3 py-1 text-xs text-red-200 hover:bg-red-400/25">{adding ? "Adding…" : "＋ Add to my calendar"}</button>
           )}
@@ -65,6 +71,7 @@ export function ProjectRow({ p }: { p: Project }) {
           )}
         </div>
       </div>
+      {rev?.message && <p role="status" className={`mt-3 text-sm ${rev.ok ? "text-emerald-200" : "text-red-300"}`}>{rev.message}</p>}
       {cal?.message && <p role="status" className={`mt-3 text-sm ${cal.ok ? "text-emerald-200" : "text-red-300"}`}>{cal.message}</p>}
       {state?.message && <p role="status" className={`mt-3 text-sm ${state.ok ? "text-emerald-200" : "text-red-300"}`}>{state.message}</p>}
     </motion.form>

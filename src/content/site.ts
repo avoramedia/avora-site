@@ -101,7 +101,7 @@ export const faqs = [
 export const booking = {
   daysAhead: 21,
   minNoticeHours: 24,
-  workDays: [1, 2, 4, 5, 6], // Mon, Tue, Thu–Sat (Wednesdays are podcast days with Tim)
+  workDays: [1, 2, 4, 5], // Mon, Tue, Thu, Fri (Wednesdays are podcast days with Tim; no Saturdays)
   firstStart: "10:00", // earliest a shoot can start
   lastStart: "16:00", // latest a shoot can start
   stepMinutes: 30, // offered start times are this far apart

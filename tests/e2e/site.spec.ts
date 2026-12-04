@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const pages = ["/", "/pricing", "/book", "/portal", "/portal/login", "/portal/projects/demo-1", "/admin"];
+const pages = ["/", "/book", "/portal", "/portal/login", "/portal/projects/demo-1", "/admin"];
 
 async function noSideScroll(page: Page) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -43,21 +43,10 @@ test("home shows the real price sheet and brand", async ({ page }) => {
   await expect(page.getByText(/DRAFT/)).toHaveCount(0);
 });
 
-test("Book buttons carry the package into the booking form", async ({ page }) => {
+test("Pricing in the menu goes to the services tabs", async ({ page }) => {
   await page.goto("/pricing");
-  await page.locator("a[href*='walkthrough%20%2B%20drone'], a[href*='walkthrough + drone']").first().click();
-  await expect(page).toHaveURL(/\/book/);
-  await expect(page.getByRole("radio", { name: /Real Estate/ })).toBeChecked();
-  await expect(page.getByLabel("House tour", { exact: true })).toHaveValue("Walkthrough + Drone");
-});
-
-test("pricing: brand content and monthly have their own buttons", async ({ page }) => {
-  await page.goto("/pricing");
-  await page.locator("li", { hasText: "Signature Reel + Drone" }).getByRole("link", { name: "Book" }).click();
-  await expect(page.getByRole("radio", { name: /Brand Content/ })).toBeChecked();
-  await page.goto("/pricing");
-  await page.getByRole("link", { name: "Let's talk" }).click();
-  await expect(page).toHaveURL(/type=plans/);
+  await expect(page).toHaveURL(/\/#services$/);
+  await expect(page.getByRole("tab", { name: /Real Estate/ })).toBeVisible();
 });
 
 test("a client can book a shoot end to end (preview mode)", async ({ page }) => {
@@ -121,15 +110,27 @@ test("portal gallery: lightbox opens, steps and closes", async ({ page }) => {
   await expect(dialog).toHaveCount(0);
 });
 
-test("portal dashboard groups projects by status", async ({ page }) => {
+test("portal: clients can search and filter their listings", async ({ page }) => {
   await page.goto("/portal");
-  await expect(page.getByText("In progress")).toBeVisible();
-  await expect(page.getByRole("link", { name: /217 Steed Ln/ })).toBeVisible();
+  await expect(page.getByText("Up next")).toBeVisible();
+  const cards = page.locator("main ul > li");
+  await expect(cards).toHaveCount(3);
+  // 217 Steed Ln has a change request since delivery, so it shows as Revision and counts as in progress.
+  await expect(page.getByRole("button", { name: /Ready · 0/ })).toBeVisible();
+  await page.getByRole("button", { name: /In progress · 3/ }).click();
+  await expect(cards.filter({ hasText: "217 Steed Ln" })).toContainText("Revision");
+  await page.getByRole("button", { name: /All · 3/ }).click();
+  await page.getByLabel("Search listings").fill("harbor");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("14 Harbor View Ct");
+  await page.getByLabel("Search listings").fill("zzz");
+  await expect(page.getByText(/No listings match/)).toBeVisible();
 });
 
 test("file download route refuses unknown projects", async ({ request }) => {
   expect((await request.get("/api/files/not-a-project/abc")).status()).toBe(404);
   expect((await request.get("/api/thumb/not-a-project/abc")).status()).toBe(404);
+  expect((await request.get("/api/cover/not-a-project")).status()).toBe(404);
 });
 
 test("admin can open and save a project (preview mode)", async ({ page }) => {
@@ -275,7 +276,7 @@ test("booking address suggests matches while typing", async ({ page }) => {
 
 test("admin folds delivered projects by client, change requests stay up top", async ({ page }) => {
   await page.goto("/admin");
-  await expect(page.getByRole("heading", { name: /Change requests · 1/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /In revision · 1/ })).toBeVisible();
   const jody = page.getByRole("button", { name: /Jody Buck 3 delivered projects/ });
   await expect(jody).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("127 Cresston Rd")).toHaveCount(0);
@@ -288,4 +289,14 @@ test("admin can put a booked shoot on the calendar", async ({ page }) => {
   const row = page.locator("form", { hasText: "14 Harbor View Ct" });
   await row.getByRole("button", { name: /Add to my calendar/ }).click();
   await expect(row.getByText("Added to your calendar (preview mode, nothing stored).")).toBeVisible();
+});
+
+test("a change request puts the project in Revision until Drew re-delivers", async ({ page }) => {
+  await page.goto("/portal/projects/demo-1?as=client");
+  await expect(page.getByText(/Revision in progress/)).toBeVisible();
+  await page.goto("/admin");
+  const row = page.locator("form", { hasText: "217 Steed Ln" });
+  await expect(row.getByText("Revision", { exact: true })).toBeVisible();
+  await row.getByRole("button", { name: /Revision delivered/ }).click();
+  await expect(row.getByText("Revision delivered (preview mode, nothing stored).")).toBeVisible();
 });

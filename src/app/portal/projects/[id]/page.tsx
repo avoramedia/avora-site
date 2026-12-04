@@ -8,6 +8,7 @@ import { Gallery, type GalleryGroup } from "@/components/portal/Gallery";
 import { RevisionForm } from "@/components/portal/RevisionForm";
 import { RevisionList } from "@/components/portal/RevisionList";
 import { listings } from "@/content/site";
+import { openRevisions } from "@/lib/revision";
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ as?: string }> }) {
   await connection();
@@ -45,6 +46,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </div>
       </div>
       <div className="mt-10 max-w-2xl"><StatusTrack status={p.status} /></div>
+      {openRevisions(p) > 0 && (
+        <p className="mt-6 inline-flex items-center gap-3 rounded-full bg-orange-300/10 px-4 py-2 text-sm text-orange-100">
+          <span className="size-2 animate-pulse rounded-full bg-orange-300" />
+          {viewer.isAdmin ? `In revision · ${openRevisions(p)} open ${openRevisions(p) === 1 ? "request" : "requests"}` : "Revision in progress. We'll email you when the updated files are ready."}
+        </p>
+      )}
 
       <section className="mt-16">
         {p.status !== "delivered" ? (

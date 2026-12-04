@@ -7,5 +7,5 @@ export function seekFilm(fileId: string, at: number) {
   if (!v) return;
   v.scrollIntoView({ behavior: "smooth", block: "center" });
   const go = () => { v.currentTime = at; v.play().catch(() => {}); };
-  if (v.readyState >= 1) go(); else v.addEventListener("loadedmetadata", go, { once: true });
+  if (v.readyState >= 1) go(); else { v.addEventListener("loadedmetadata", go, { once: true }); v.load(); }
 }

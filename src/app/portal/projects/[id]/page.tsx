@@ -34,6 +34,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         id: f.id, name: f.name, mimeType: f.mimeType, size: Number(f.size ?? 0),
         src: demoMode ? (f.mimeType.startsWith("video/") ? listings[0].video : "") : `/api/files/${p.id}/${f.id}`,
         thumb: demoMode ? "" : `/api/thumb/${p.id}/${f.id}`,
+        w: f.videoMediaMetadata?.width ?? f.imageMediaMetadata?.width, h: f.videoMediaMetadata?.height ?? f.imageMediaMetadata?.height,
+        secs: f.videoMediaMetadata?.durationMillis ? Number(f.videoMediaMetadata.durationMillis) / 1000 : undefined,
       })),
     }));
   } catch { filesError = true; }

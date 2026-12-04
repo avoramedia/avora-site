@@ -5,7 +5,7 @@ import type { Revision } from "@/lib/data";
 import { FilmCard } from "./FilmCard";
 import { FilmRail } from "./FilmRail";
 
-export type GalleryFile = { id: string; name: string; mimeType: string; size: number; src: string; thumb: string };
+export type GalleryFile = { id: string; name: string; mimeType: string; size: number; src: string; thumb: string; w?: number; h?: number; secs?: number };
 export type GalleryGroup = { folder: string; files: GalleryFile[] };
 
 const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);

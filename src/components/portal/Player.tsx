@@ -9,17 +9,17 @@ export type Marker = { id: string; at: number; label: string };
  * Avora film player: sized to the film's own shape (vertical or wide, no grey bars), black frame,
  * minimal controls that fade while it plays, buffered bar, and note markers right on the timeline.
  */
-export const Player = forwardRef<HTMLVideoElement, { id: string; src: string; guessVertical: boolean; markers?: Marker[]; onTime?: (t: number) => void; onRatio?: (r: number) => void }>(
-  function Player({ id, src, guessVertical, markers = [], onTime, onRatio }, outer) {
+export const Player = forwardRef<HTMLVideoElement, { id: string; src: string; poster?: string; ratio?: number; seconds?: number; guessVertical: boolean; markers?: Marker[]; onTime?: (t: number) => void; onRatio?: (r: number) => void }>(
+  function Player({ id, src, poster, ratio: known, seconds, guessVertical, markers = [], onTime, onRatio }, outer) {
     const ref = useRef<HTMLVideoElement>(null);
     useImperativeHandle(outer, () => ref.current!, []);
     const box = useRef<HTMLDivElement>(null);
-    const [ratio, setRatio] = useState(guessVertical ? 9 / 16 : 16 / 9);
+    const [ratio, setRatio] = useState(known ?? (guessVertical ? 9 / 16 : 16 / 9));
     const [playing, setPlaying] = useState(false);
     const [waiting, setWaiting] = useState(false);
     const [muted, setMuted] = useState(false);
     const [t, setT] = useState(0);
-    const [dur, setDur] = useState(0);
+    const [dur, setDur] = useState(seconds ?? 0);
     const [buf, setBuf] = useState(0);
     const [idle, setIdle] = useState(false);
     const [scrub, setScrub] = useState<number | null>(null);
@@ -50,7 +50,13 @@ export const Player = forwardRef<HTMLVideoElement, { id: string; src: string; gu
     }, [onTime, wake]);
 
     const toggle = () => { const v = ref.current!; if (v.paused) v.play().catch(() => {}); else v.pause(); };
-    const seekTo = (s: number) => { const v = ref.current!; v.currentTime = Math.max(0, Math.min(dur || 0, s)); setT(v.currentTime); };
+    const seekTo = (s: number) => {
+      const v = ref.current!;
+      const at = Math.max(0, Math.min(dur || 0, s));
+      setT(at);
+      if (v.readyState >= 1) v.currentTime = at;
+      else { v.addEventListener("loadedmetadata", () => { v.currentTime = at; }, { once: true }); v.load(); } // nothing loaded yet
+    };
     const full = () => {
       const el = box.current!;
       const v = ref.current as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
@@ -79,7 +85,7 @@ export const Player = forwardRef<HTMLVideoElement, { id: string; src: string; gu
         }}
         className={`group relative h-full overflow-hidden rounded-2xl bg-black outline-none ring-ivory/40 focus-visible:ring-2 ${hide ? "cursor-none" : ""}`}
         style={{ aspectRatio: String(ratio) }}>
-        <video id={id} ref={ref} src={`${src}#t=0.1`} playsInline preload="metadata" onClick={toggle} className="absolute inset-0 h-full w-full object-contain" />
+        <video id={id} ref={ref} src={poster ? src : `${src}#t=0.1`} poster={poster || undefined} playsInline preload={poster ? "none" : "metadata"} onClick={toggle} className="absolute inset-0 h-full w-full object-contain" />
 
         {/* Big play button while paused */}
         <AnimatePresence>

@@ -17,8 +17,10 @@ export function FilmCard({ v, projectId, notes, canComment }: { v: GalleryFile; 
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
-  const vertical = /9x16|vertical|reel|short/i.test(v.name);
-  const [ratio, setRatio] = useState(vertical ? 9 / 16 : 16 / 9);
+  // Drive tells us the film's shape up front, so the frame is the right size before anything loads.
+  const known = v.w && v.h ? v.w / v.h : undefined;
+  const vertical = known ? known < 1 : /9x16|vertical|reel|short/i.test(v.name);
+  const [ratio, setRatio] = useState(known ?? (vertical ? 9 / 16 : 16 / 9));
   const mine = notes.filter((n) => n.file_id === v.id && n.at_seconds != null).sort((a, b) => a.at_seconds! - b.at_seconds!);
 
   const begin = () => { ref.current?.pause(); setDraft(ref.current?.currentTime ?? now); setMsg(null); };
@@ -32,7 +34,7 @@ export function FilmCard({ v, projectId, notes, canComment }: { v: GalleryFile; 
     <figure data-film className="flex-none snap-start" style={{ width: `calc(var(--film-h) * ${ratio})`, maxWidth: "calc(100vw - 2.5rem)" }}>
       <div className="flex h-[var(--film-h)] max-h-[calc((100vw-2.5rem)/var(--r))] items-center" style={{ ["--r" as string]: ratio }}>
         {v.src ? (
-          <Player ref={ref} id={`film-${v.id}`} src={v.src} guessVertical={vertical} onTime={setNow} onRatio={setRatio}
+          <Player ref={ref} id={`film-${v.id}`} src={v.src} poster={v.thumb ? `${v.thumb}?w=1600` : undefined} ratio={known} seconds={v.secs} guessVertical={vertical} onTime={setNow} onRatio={setRatio}
             markers={mine.map((n) => ({ id: n.id, at: n.at_seconds!, label: `${clock(n.at_seconds!)} · ${n.body}` }))} />
         ) : <div className="h-full w-full rounded-2xl bg-black" />}
       </div>

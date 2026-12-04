@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Revision } from "@/lib/data";
 import { FilmCard } from "./FilmCard";
+import { FilmRail } from "./FilmRail";
 
 export type GalleryFile = { id: string; name: string; mimeType: string; size: number; src: string; thumb: string };
 export type GalleryGroup = { folder: string; files: GalleryFile[] };
@@ -57,10 +58,9 @@ export function Gallery({ groups, title, projectId, notes = [], canComment = fal
     <div className="space-y-20">
       {videos.length > 0 && (
         <section>
-          <h2 className="eyebrow">Films</h2>
-          <div className="mt-6 grid gap-8 md:grid-cols-2">
+          <FilmRail count={videos.length}>
             {videos.map((v) => <FilmCard key={v.id} v={v} projectId={projectId} notes={notes} canComment={canComment} />)}
-          </div>
+          </FilmRail>
         </section>
       )}
 

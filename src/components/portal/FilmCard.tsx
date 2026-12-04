@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { addTimedNote } from "@/app/portal/actions";
 import type { Revision } from "@/lib/data";
 import { clock } from "./clock";
+import { Player } from "./Player";
 import type { GalleryFile } from "./Gallery";
 
 const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
@@ -12,23 +13,14 @@ const mb = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max
 export function FilmCard({ v, projectId, notes, canComment }: { v: GalleryFile; projectId: string; notes: Revision[]; canComment: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [now, setNow] = useState(0);
-  const [dur, setDur] = useState(0);
   const [draft, setDraft] = useState<number | null>(null);
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
   const vertical = /9x16|vertical|reel|short/i.test(v.name);
+  const [ratio, setRatio] = useState(vertical ? 9 / 16 : 16 / 9);
   const mine = notes.filter((n) => n.file_id === v.id && n.at_seconds != null).sort((a, b) => a.at_seconds! - b.at_seconds!);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const t = () => setNow(el.currentTime), d = () => setDur(el.duration || 0);
-    el.addEventListener("timeupdate", t); el.addEventListener("loadedmetadata", d); d();
-    return () => { el.removeEventListener("timeupdate", t); el.removeEventListener("loadedmetadata", d); };
-  }, []);
-
-  const seek = (at: number) => { const el = ref.current; if (el) { el.currentTime = at; el.play().catch(() => {}); } };
   const begin = () => { ref.current?.pause(); setDraft(ref.current?.currentTime ?? now); setMsg(null); };
   const save = () => start(async () => {
     const r = await addTimedNote(projectId, v.id, v.name, draft ?? 0, text);
@@ -37,22 +29,13 @@ export function FilmCard({ v, projectId, notes, canComment }: { v: GalleryFile; 
   });
 
   return (
-    <figure className={vertical ? "md:max-w-xs" : "md:col-span-2"}>
-      <div className={`overflow-hidden rounded-2xl bg-coal ${vertical ? "aspect-[9/16]" : "aspect-video"}`}>
-        {v.src ? <video id={`film-${v.id}`} ref={ref} src={v.src} controls playsInline preload="metadata" className="h-full w-full object-contain" /> : null}
+    <figure data-film className="flex-none snap-start" style={{ width: `calc(var(--film-h) * ${ratio})`, maxWidth: "calc(100vw - 2.5rem)" }}>
+      <div className="flex h-[var(--film-h)] max-h-[calc((100vw-2.5rem)/var(--r))] items-center" style={{ ["--r" as string]: ratio }}>
+        {v.src ? (
+          <Player ref={ref} id={`film-${v.id}`} src={v.src} guessVertical={vertical} onTime={setNow} onRatio={setRatio}
+            markers={mine.map((n) => ({ id: n.id, at: n.at_seconds!, label: `${clock(n.at_seconds!)} · ${n.body}` }))} />
+        ) : <div className="h-full w-full rounded-2xl bg-black" />}
       </div>
-
-      {/* Markers: one per note, at its moment in the film. */}
-      {dur > 0 && mine.length > 0 && (
-        <div className="relative mt-3 h-6" aria-label="Notes on this film">
-          <div className="absolute inset-x-0 top-1/2 h-px bg-line" />
-          {mine.map((n) => (
-            <button key={n.id} type="button" onClick={() => seek(n.at_seconds!)} title={`${clock(n.at_seconds!)} · ${n.body}`} aria-label={`Note at ${clock(n.at_seconds!)}`}
-              className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ivory ring-4 ring-ink transition-transform hover:scale-125"
-              style={{ left: `${Math.min(100, (n.at_seconds! / dur) * 100)}%` }} />
-          ))}
-        </div>
-      )}
 
       <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
         <span className="min-w-0 truncate">{v.name}</span>

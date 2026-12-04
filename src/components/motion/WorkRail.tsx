@@ -5,7 +5,8 @@ import { motion, useReducedMotion } from "motion/react";
 export type WorkItem = { title: string; subtitle: string; tag: string; video: string; full: string; loop: string; poster: string };
 
 /**
- * Vertical (9:16) films in a row. Arrow buttons (or a swipe / trackpad) move it sideways; page scrolling just scrolls the page.
+ * Vertical (9:16) films in a full-screen row. Arrows on the left and right edges (or a swipe) move it sideways;
+ * page scrolling just scrolls the page.
  * Each film loops silently; the sound button plays it from the start with audio.
  */
 export function WorkRail({ items }: { items: WorkItem[] }) {
@@ -33,31 +34,34 @@ export function WorkRail({ items }: { items: WorkItem[] }) {
     t.scrollBy({ left: dir * step * per, behavior: reduce ? "auto" : "smooth" });
   };
 
-  const arrow = "press grid h-12 w-12 place-items-center rounded-full border border-line bg-coal text-xl transition-[opacity,border-color] hover:border-ivory disabled:pointer-events-none disabled:opacity-30";
+  const edgeBtn = "press absolute top-1/2 z-10 hidden h-14 w-14 -translate-y-1/2 place-items-center rounded-full border border-ivory/25 bg-ink/60 text-xl backdrop-blur-md transition-[opacity,border-color] hover:border-ivory disabled:pointer-events-none disabled:opacity-0 md:grid";
 
+  // Same full-screen look as before; the row moves with the edge arrows (or swipe), never with page scroll.
   return (
-    <section id="work" className="relative py-24 md:py-32">
-      <div className="mx-auto mb-10 flex w-full max-w-7xl flex-col justify-between gap-6 px-5 md:flex-row md:items-end md:px-8">
-        <div>
-          <p className="eyebrow">Selected work</p>
-          <h2 className="display mt-4 text-5xl md:text-7xl">Recent <em>work.</em></h2>
-        </div>
-        <div className="flex items-end gap-6">
-          <p className="max-w-xs text-mist">Built vertical, for the feed. Tap the sound button on any film to listen.</p>
-          <div className="hidden shrink-0 gap-3 md:flex">
-            <button type="button" aria-label="Previous films" onClick={() => go(-1)} disabled={edge.start} className={arrow}>←</button>
-            <button type="button" aria-label="More films" onClick={() => go(1)} disabled={edge.end} className={arrow}>→</button>
+    <section id="work" className="relative">
+      <div className="flex min-h-screen flex-col justify-center overflow-hidden py-24">
+        <div className="mx-auto mb-10 flex w-full max-w-7xl flex-col justify-between gap-6 px-5 md:flex-row md:items-end md:px-8">
+          <div>
+            <p className="eyebrow">Selected work</p>
+            <h2 className="display mt-4 text-5xl md:text-7xl">Recent <em>work.</em></h2>
           </div>
+          <p className="max-w-sm text-mist">Built vertical, for the feed. Use the arrows to see more, and tap the sound button on any film to listen.</p>
         </div>
-      </div>
-      <div ref={track} className="flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:none] md:gap-6 md:scroll-px-[max(2rem,calc((100vw-80rem)/2+2rem))] md:px-[max(2rem,calc((100vw-80rem)/2+2rem))] [&::-webkit-scrollbar]:hidden">
-        {items.map((it, i) => (
-          <Card key={it.title} item={it} index={i} withSound={sound === i} onSound={(on) => setSound(on ? i : null)} />
-        ))}
-      </div>
-      <div className="mt-6 flex justify-center gap-3 md:hidden">
-        <button type="button" aria-label="Previous films" onClick={() => go(-1)} disabled={edge.start} className={arrow}>←</button>
-        <button type="button" aria-label="More films" onClick={() => go(1)} disabled={edge.end} className={arrow}>→</button>
+        <div className="relative">
+          <div ref={track} className="flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:none] md:gap-6 md:scroll-px-8 md:px-8 [&::-webkit-scrollbar]:hidden">
+            {items.map((it, i) => (
+              <Card key={it.title} item={it} index={i} withSound={sound === i} onSound={(on) => setSound(on ? i : null)} />
+            ))}
+          </div>
+          <div aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 hidden w-24 bg-gradient-to-r from-ink to-transparent transition-opacity md:block ${edge.start ? "opacity-0" : ""}`} />
+          <div aria-hidden className={`pointer-events-none absolute inset-y-0 right-0 hidden w-24 bg-gradient-to-l from-ink to-transparent transition-opacity md:block ${edge.end ? "opacity-0" : ""}`} />
+          <button type="button" aria-label="Previous films" onClick={() => go(-1)} disabled={edge.start} className={`${edgeBtn} left-4 md:left-6`}>←</button>
+          <button type="button" aria-label="More films" onClick={() => go(1)} disabled={edge.end} className={`${edgeBtn} right-4 md:right-6`}>→</button>
+        </div>
+        <div className="mt-6 flex justify-center gap-3 md:hidden">
+          <button type="button" aria-label="Previous films" onClick={() => go(-1)} disabled={edge.start} className="press grid h-12 w-12 place-items-center rounded-full border border-line bg-coal text-xl disabled:opacity-30">←</button>
+          <button type="button" aria-label="More films" onClick={() => go(1)} disabled={edge.end} className="press grid h-12 w-12 place-items-center rounded-full border border-line bg-coal text-xl disabled:opacity-30">→</button>
+        </div>
       </div>
     </section>
   );

@@ -9,6 +9,21 @@ export const calendarEnabled = () => Boolean(env.saEmail && env.saKey && env.cal
 
 export type Busy = { start: string; end: string };
 
+/** Quick health check shown on the admin page, so a sharing mistake is visible instead of silent. */
+export async function calendarCheck(): Promise<{ ok: boolean; message: string } | null> {
+  if (!calendarEnabled()) return { ok: false, message: "Google Calendar isn't connected yet (GOOGLE_CALENDAR_ID missing)." };
+  try {
+    const t = await googleToken(SCOPE);
+    const r = await fetch(`${API}/calendars/${encodeURIComponent(env.calendarId)}`, { headers: { authorization: `Bearer ${t}` } });
+    if (r.ok) return null;
+    if (r.status === 404) return { ok: false, message: `Can't see the calendar "${env.calendarId}". Share it with ${env.saEmail} ("Make changes to events") and check GOOGLE_CALENDAR_ID.` };
+    if (r.status === 403) return { ok: false, message: "Google refused calendar access. Make sure the Google Calendar API is enabled in the Avora Site Cloud project." };
+    return { ok: false, message: `Google Calendar error ${r.status}.` };
+  } catch (e) {
+    return { ok: false, message: `Couldn't sign in to Google: ${(e as Error).message}. Check GOOGLE_SA_EMAIL and GOOGLE_SA_PRIVATE_KEY.` };
+  }
+}
+
 export async function calendarBusy(from: Date, to: Date): Promise<Busy[]> {
   if (!calendarEnabled()) return [];
   try {
@@ -18,8 +33,9 @@ export async function calendarBusy(from: Date, to: Date): Promise<Busy[]> {
       headers: { authorization: `Bearer ${t}`, "content-type": "application/json" },
       body: JSON.stringify({ timeMin: from.toISOString(), timeMax: to.toISOString(), timeZone: "America/New_York", items: [{ id: env.calendarId }] }),
     });
-    if (!r.ok) return [];
-    const j = (await r.json()) as { calendars: Record<string, { busy?: Busy[] }> };
+    if (!r.ok) { console.error("calendar freeBusy", r.status, await r.text()); return []; }
+    const j = (await r.json()) as { calendars: Record<string, { busy?: Busy[]; errors?: unknown[] }> };
+    if (j.calendars?.[env.calendarId]?.errors) console.error("calendar freeBusy", JSON.stringify(j.calendars[env.calendarId].errors));
     return j.calendars?.[env.calendarId]?.busy ?? [];
   } catch {
     return []; // never block booking because Google is unreachable
@@ -43,7 +59,8 @@ export async function createEvent(e: EventInput): Promise<string | null> {
     const r = await fetch(`${API}/calendars/${encodeURIComponent(env.calendarId)}/events`, {
       method: "POST", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, body: JSON.stringify(body(e)),
     });
-    return r.ok ? ((await r.json()) as { id: string }).id : null;
+    if (!r.ok) { console.error("calendar insert", r.status, await r.text()); return null; }
+    return ((await r.json()) as { id: string }).id;
   } catch { return null; }
 }
 

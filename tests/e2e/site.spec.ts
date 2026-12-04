@@ -93,6 +93,14 @@ test("portal gallery: lightbox opens, steps and closes", async ({ page }) => {
   await expect(dialog).toContainText("2 / 12");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  // The viewer's own buttons must be on top (not covered by the site header) and clickable.
+  await page.getByRole("button", { name: /Open .*01\.jpg/ }).click();
+  const close = dialog.getByRole("button", { name: "Close" });
+  const box = (await close.boundingBox())!;
+  const topmost = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent, [box.x + box.width / 2, box.y + box.height / 2]);
+  expect(topmost).toBe("Close");
+  await close.click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test("portal dashboard groups projects by status", async ({ page }) => {
@@ -144,4 +152,18 @@ test("logo strip is wide enough to loop without a gap", async ({ page }) => {
   await page.goto("/");
   const w = await page.locator(".marquee").evaluate((el) => el.scrollWidth / 2);
   expect(w).toBeGreaterThan(await page.evaluate(() => window.innerWidth));
+});
+
+test("admin can sign in with a password from the login page", async ({ page }) => {
+  await page.goto("/portal/login");
+  await page.getByRole("button", { name: "Admin sign-in with password" }).click();
+  await page.getByLabel("Admin email").fill("drew@avoramedia.co");
+  await page.getByLabel("Password").fill("test-password-123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.getByText("Set or change your admin password").click();
+  await page.getByLabel("New password").fill("short");
+  await page.getByLabel("Confirm password").fill("short");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page.getByLabel("New password")).toBeVisible();
 });

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 export type GalleryFile = { id: string; name: string; mimeType: string; size: number; src: string; thumb: string };
 export type GalleryGroup = { folder: string; files: GalleryFile[] };
@@ -115,8 +116,8 @@ export function Gallery({ groups, title }: { groups: GalleryGroup[]; title: stri
         </section>
       )}
 
-      {open !== null && photos[open] && (
-        <div role="dialog" aria-modal="true" aria-label={photos[open].name} className="fixed inset-0 z-[60] flex flex-col bg-ink/95 backdrop-blur" onClick={() => setOpen(null)}>
+      {open !== null && photos[open] && createPortal(
+        <div role="dialog" aria-modal="true" aria-label={photos[open].name} className="fixed inset-0 z-[100] flex flex-col bg-ink/95 backdrop-blur" onClick={() => setOpen(null)}>
           <div className="flex items-center justify-between px-5 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
             <span className="truncate text-mist">{open + 1} / {photos.length} · {photos[open].name}</span>
             <div className="flex gap-2">
@@ -132,7 +133,8 @@ export function Gallery({ groups, title }: { groups: GalleryGroup[]; title: stri
             ) : <div className="aspect-[3/2] w-full max-w-4xl rounded-lg bg-gradient-to-br from-coal to-line" />}
             <button onClick={() => setOpen((open + 1) % photos.length)} className="absolute right-2 z-10 rounded-full bg-ink/60 px-4 py-3 md:right-6" aria-label="Next">→</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

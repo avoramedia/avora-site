@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { folderIdFrom, listFolder } from "@/lib/drive";
 import { esc, sendEmail } from "@/lib/email";
 import { fromEasternLocal } from "@/lib/slots";
-import { deleteEvent, moveEvent } from "@/lib/calendar";
+import { calendarEnabled, createEvent, deleteEvent, moveEvent } from "@/lib/calendar";
 import { booking } from "@/content/site";
 
 const STATUSES: Status[] = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
@@ -42,17 +42,24 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   if (error) return { ok: false, message: "Save failed." };
 
   const client = (before?.clients as unknown as { email: string; name: string } | null) ?? null;
+  let calendarFailed = false;
   // Keep Drew's Google Calendar in step with time changes and cancellations.
   if (before?.calendar_event_id) {
     if (status === "cancelled") await deleteEvent(before.calendar_event_id);
     else if (shoot && shoot.toISOString() !== new Date(before.shoot_at ?? 0).toISOString())
       await moveEvent(before.calendar_event_id, { title: `${before.package} · ${client?.name ?? ""}`, start: shoot, minutes: booking.shootMinutes, location: before.address });
+  } else if (shoot && status !== "cancelled" && calendarEnabled()) {
+    // Projects added by hand get a calendar event as soon as they have a shoot time.
+    const eventId = await createEvent({ title: `${before?.package} · ${client?.name ?? ""}`, start: shoot, minutes: booking.shootMinutes, location: before?.address, description: client?.email });
+    if (eventId) await db.from("projects").update({ calendar_event_id: eventId }).eq("id", id);
+    else calendarFailed = true;
   }
   if (client && status === "delivered" && before?.status !== "delivered") {
     await sendEmail(client.email, `Your files are ready: ${before!.address}`,
       `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">View and download in your portal</a></p><p>Avora Media</p>`);
   }
   revalidatePath("/admin");
+  if (calendarFailed) return { ok: false, message: "Saved, but Google Calendar refused the event. See the note at the top of Admin." };
   return { ok: true, message: status === "delivered" && before?.status !== "delivered" ? "Delivered. Client emailed." : "Saved." };
 }
 

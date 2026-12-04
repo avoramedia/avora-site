@@ -1,4 +1,5 @@
 import { LoginForm } from "./LoginForm";
+import { AdminLogin } from "./AdminLogin";
 import { demoMode } from "@/lib/config";
 
 export const metadata = { title: "Client login | Avora Media" };
@@ -14,6 +15,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         {demoMode && <p className="mt-4 rounded-lg border border-line px-3 py-2 text-sm text-mist">Sample mode: the portal isn&apos;t connected to its database yet, so you&apos;ll see example projects.</p>}
         {expired && <p role="alert" className="mt-4 text-red-300">That link didn&apos;t work or has expired. Send yourself a new one below.</p>}
         <LoginForm />
+        <AdminLogin />
       </div>
     </main>
   );

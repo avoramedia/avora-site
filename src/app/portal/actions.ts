@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { demoMode, env } from "@/lib/config";
 import { supabaseUser } from "@/lib/supabase/server";
-import { myProject } from "@/lib/data";
+import { getViewer, myProject } from "@/lib/data";
 
 export async function sendLoginLink(_: unknown, form: FormData) {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
@@ -13,6 +13,29 @@ export async function sendLoginLink(_: unknown, form: FormData) {
   if (error?.code === "over_email_send_rate_limit") return { ok: false, message: "A link was sent a moment ago. Use the newest email, or wait a minute and try again." };
   if (error) return { ok: false, message: "We couldn't send the link. Try again in a minute." };
   return { ok: true, message: `Check ${email} for your sign-in link.` };
+}
+
+// Admin-only password sign-in. Clients keep using email links.
+export async function adminPasswordLogin(_: unknown, form: FormData) {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const password = String(form.get("password") ?? "");
+  if (demoMode) redirect("/admin");
+  if (!env.adminEmails.includes(email) || !password) return { ok: false, message: "That email and password don't match." };
+  const { error } = await (await supabaseUser()).auth.signInWithPassword({ email, password });
+  if (error) return { ok: false, message: "That email and password don't match. No password yet? Sign in with an email link, then set one in Admin." };
+  redirect("/admin");
+}
+
+export async function setAdminPassword(_: unknown, form: FormData) {
+  const v = await getViewer();
+  if (!v?.isAdmin) return { ok: false, message: "Not allowed." };
+  const password = String(form.get("password") ?? "");
+  if (password.length < 10) return { ok: false, message: "Use at least 10 characters." };
+  if (password !== String(form.get("confirm") ?? "")) return { ok: false, message: "The two passwords don't match." };
+  if (demoMode) return { ok: true, message: "Saved (preview mode, nothing stored)." };
+  const { error } = await (await supabaseUser()).auth.updateUser({ password });
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, message: "Password saved. Next time, use Admin sign-in on the login page." };
 }
 
 export async function signOut() {

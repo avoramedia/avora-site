@@ -5,6 +5,8 @@ import { demoMode, driveEnabled } from "@/lib/config";
 import { packages } from "@/content/site";
 import { ProjectRow } from "./ProjectRow";
 import { AddProject } from "./AddProject";
+import { SetPassword } from "./SetPassword";
+import { calendarCheck } from "@/lib/calendar";
 
 export const metadata = { title: "Admin | Avora Media" };
 
@@ -13,7 +15,7 @@ export default async function Admin() {
   const v = await getViewer();
   if (!v) redirect("/portal/login");
   if (!v.isAdmin) notFound();
-  const all = await allProjects();
+  const [all, cal] = await Promise.all([allProjects(), demoMode ? null : calendarCheck()]);
   const groups: [string, Project[]][] = [
     ["New requests", all.filter((p) => p.status === "requested")],
     ["Upcoming shoots", all.filter((p) => p.status === "scheduled")],
@@ -26,6 +28,7 @@ export default async function Admin() {
       <h1 className="display mt-3 text-5xl md:text-6xl">Bookings and deliveries</h1>
       {demoMode && <p className="mt-6 rounded-xl border border-silver/40 px-4 py-3 text-sm text-silver">Preview mode: sample data, changes aren&apos;t saved.</p>}
       {!demoMode && !driveEnabled && <p className="mt-6 rounded-xl border border-red-300/40 px-4 py-3 text-sm text-red-200">Google Drive isn&apos;t connected yet, so galleries can&apos;t load files.</p>}
+      {cal && <p className="mt-6 rounded-xl border border-red-300/40 px-4 py-3 text-sm text-red-200">{cal.message}</p>}
       <div className="mt-10"><AddProject packages={packages.map((p) => p.name)} /></div>
       <div className="mt-12 space-y-14">
         {groups.map(([title, list]) => (
@@ -38,6 +41,7 @@ export default async function Admin() {
         ))}
       </div>
       <p className="mt-16 max-w-2xl text-sm text-mist">To deliver: put the finals in a folder inside <b>Avora Deliveries</b> on Google Drive (subfolders like Photos, Video and Social show as sections), paste that folder&apos;s link here, set status to Delivered and save. The client gets an email with a link to their gallery.</p>
+      <SetPassword />
     </main>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { createBooking } from "./actions";
+import { DatePicker } from "./DatePicker";
 import type { Day } from "@/lib/slots";
 import type { BookCategory } from "@/content/site";
 
@@ -39,7 +40,7 @@ export function BookingForm({ menu, days, initialType, initialOption, sizes }: {
               <input type="radio" name="type" value={c.key} checked={type === c.key} onChange={() => pickType(c)} className="sr-only" />
               <span className="flex items-baseline justify-between gap-3">
                 <span className="text-xl font-semibold">{c.title}</span>
-                <span className="whitespace-nowrap text-sm text-silver">from {c.options[0].price}</span>
+                <span className="whitespace-nowrap text-sm text-silver">{c.options[0].price.startsWith("Starting at") ? c.options[0].price.replace("Starting at", "from") : `from ${c.options[0].price}`}</span>
               </span>
               <span className="mt-1 block text-sm text-mist">{c.blurb}</span>
             </label>
@@ -64,20 +65,7 @@ export function BookingForm({ menu, days, initialType, initialOption, sizes }: {
         <fieldset className="min-w-0">
           <legend className="text-lg">2. Date and time <span className="text-sm text-mist">(Eastern)</span></legend>
           {days.length === 0 ? <p className="mt-4 text-mist">No open times right now. Email drew@avoramedia.co.</p> : (
-            <>
-              <div className="mt-4 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:thin]">
-                {days.map((d) => (
-                  <button type="button" key={d.key} onClick={() => { setDay(d.key); setSlot(""); }}
-                    className={`shrink-0 rounded-xl border px-4 py-3 text-sm transition-colors ${day === d.key ? "border-silver bg-coal text-ivory" : "border-line text-mist hover:border-mist"}`}>{d.label}</button>
-                ))}
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
-                {current?.slots.map((s) => (
-                  <button type="button" key={s.iso} disabled={!s.open} onClick={() => setSlot(s.iso)}
-                    className={`rounded-xl border px-4 py-3 text-sm transition-colors disabled:cursor-not-allowed disabled:border-line/50 disabled:text-mist/40 disabled:line-through ${slot === s.iso ? "border-ivory bg-ivory text-ink" : "border-line hover:border-mist"}`}>{s.label}</button>
-                ))}
-              </div>
-            </>
+            <DatePicker days={days} day={day} slot={slot} onDay={(k) => { setDay(k); setSlot(""); }} onSlot={setSlot} />
           )}
           <input type="hidden" name="slot" value={slot} />
         </fieldset>

@@ -69,12 +69,11 @@ test("a client can book a shoot end to end (preview mode)", async ({ page }) => 
 
 test("every content type can be chosen, each with its own options", async ({ page }) => {
   await page.goto("/book");
-  for (const [type, label, option] of [["Brand Content", "Option", "Signature Reel + Drone"], ["Monthly Content", "Plan", /Growth plan/], ["Brand Content", "Option", "Try-it Video (new businesses)"]] as const) {
+  for (const [type, label, option] of [["Brand Content", "Option", "Signature Reel + Drone"], ["Monthly Content", "Plan", "Monthly content"], ["Brand Content", "Option", "Try-it Video (new businesses)"]] as const) {
     await page.getByText(type, { exact: true }).click();
     const sel = page.getByLabel(label, { exact: true });
     await expect(sel).toBeVisible();
-    if (typeof option === "string") await sel.selectOption(option);
-    else await sel.selectOption({ label: (await sel.locator("option").allTextContents()).find((t) => option.test(t))! });
+    await sel.selectOption(option);
   }
 });
 

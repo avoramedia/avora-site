@@ -1,8 +1,9 @@
 "use server";
 import { demoMode, env } from "@/lib/config";
 import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
-import { busySlots } from "@/lib/data";
-import { overlaps } from "@/lib/slots";
+import { appointments } from "@/lib/data";
+import { buildDays, shootMinutes, type LatLon } from "@/lib/slots";
+import { geocode } from "@/lib/geo";
 import { createEvent } from "@/lib/calendar";
 import { esc, sendEmail } from "@/lib/email";
 import { booking, bookingMenu } from "@/content/site";
@@ -28,17 +29,24 @@ export async function createBooking(_: BookState, form: FormData): Promise<BookS
     if (isNaN(when.getTime()) || when.getTime() < Date.now() + booking.minNoticeHours * 3600_000) return { ok: false, message: "Pick an open time." };
   }
 
+  const large = !!category.askSize && (sqftFor[size] ?? 0) > 4000;
+  const minutes = shootMinutes(pkg, large);
+
   // What the client can add to their own calendar.
   const event: ClientEvent | undefined = when ? {
-    title: `Avora Media shoot: ${pkg}`, start: when.toISOString(), end: new Date(when.getTime() + booking.shootMinutes * 60_000).toISOString(),
+    title: `Avora Media shoot: ${pkg}`, start: when.toISOString(), end: new Date(when.getTime() + minutes * 60_000).toISOString(),
     location: address, details: `Your ${pkg} shoot with Avora Media. Track it and download your files at ${env.siteUrl}/portal`,
   } : undefined;
 
   if (demoMode) return { ok: true, message: `Preview mode: this would book ${pkg}${address ? ` at ${address}` : ""}.`, event };
 
+  // Re-check the time against Drew's day right now, with drive time and buffer (someone may have just booked).
+  let at: LatLon | null = null;
   if (when) {
-    const busy = await busySlots(new Date(when.getTime() - 86400_000), new Date(when.getTime() + 86400_000));
-    if (overlaps(when, busy)) return { ok: false, message: "That time was just taken. Pick another." };
+    at = await geocode(address);
+    const now = new Date();
+    const open = buildDays(await appointments(now, new Date(now.getTime() + (booking.daysAhead + 2) * 86400_000)), now, { at, minutes });
+    if (!open.some((d) => d.slots.some((s) => s.iso === when!.toISOString()))) return { ok: false, message: "That time just stopped working with the schedule. Pick another." };
   }
 
   const db = supabaseAdmin();
@@ -50,11 +58,11 @@ export async function createBooking(_: BookState, form: FormData): Promise<BookS
     clientId = data.id;
   }
   const eventId = when ? await createEvent({
-    title: `${category.title}: ${pkg} · ${name}`, start: when, minutes: booking.shootMinutes, location: address || undefined,
+    title: `${category.title}: ${pkg} · ${name}`, start: when, minutes, location: address || undefined,
     description: [`${name} · ${email}${phone ? ` · ${phone}` : ""}`, brokerage, addOns.length ? `Add-ons: ${addOns.join(", ")}` : "", notes ? `Notes: ${notes}` : "", "Booked on avoramedia.co"].filter(Boolean).join("\n"),
   }) : null;
   const { error } = await db.from("projects").insert({
-    calendar_event_id: eventId,
+    calendar_event_id: eventId, lat: at?.lat ?? null, lon: at?.lon ?? null, duration_min: when ? minutes : null,
     client_id: clientId, address: address || `${category.title}: ${name}`, sqft: category.askSize ? sqftFor[size] ?? null : null,
     package: pkg, add_ons: addOns, status: when ? "scheduled" : "requested" /* a picked time is a confirmed shoot */, shoot_at: when ? when.toISOString() : null, access_notes: notes || null,
   });

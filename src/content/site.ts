@@ -101,9 +101,21 @@ export const faqs = [
 export const booking = {
   daysAhead: 21,
   minNoticeHours: 24,
-  shootMinutes: 120, // how long a shoot blocks your calendar
   workDays: [1, 2, 3, 4, 5, 6], // Mon–Sat
-  startTimes: ["09:00", "11:30", "14:00", "16:30"],
+  firstStart: "10:00", // earliest a shoot can start
+  lastStart: "16:00", // latest a shoot can start
+  stepMinutes: 30, // offered start times are this far apart
+  bufferMinutes: 30, // breathing room on top of drive time, before and after every shoot
+  unknownTravelMinutes: 30, // drive time to assume when an address can't be found
+  leaveHome: "09:00", // with a home base set, the first shoot of the day leaves time to drive from home
+  home: null as null | { label: string; lat: number; lon: number },
+  // How long each shoot blocks your calendar (minutes): 1.5 hours base, more for drone / agent on camera. Big homes add largeHomeMinutes.
+  shootMinutes: {
+    "Walkthrough": 90, "Walkthrough + Drone": 120, "Walkthrough + Agent": 120, "Walkthrough + Agent + Drone": 150,
+    "Signature Reel": 90, "Signature Reel + Drone": 120, "Try-it Video (new businesses)": 90,
+  } as Record<string, number>,
+  defaultShootMinutes: 90,
+  largeHomeMinutes: 30,
   addOns: [] as string[],
   sizes: ["Under 4,000 sq ft", "Over 4,000 sq ft (+$75)"],
 };

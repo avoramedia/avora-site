@@ -5,7 +5,7 @@ import { getViewer, type Status } from "@/lib/data";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { folderIdFrom, listFolder } from "@/lib/drive";
 import { esc, sendEmail } from "@/lib/email";
-import { fromEasternLocal } from "@/lib/slots";
+import { fromEasternLocal, shootMinutes } from "@/lib/slots";
 import { calendarEnabled, createEvent, deleteEvent, moveEvent } from "@/lib/calendar";
 import { booking } from "@/content/site";
 
@@ -33,7 +33,7 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   }
 
   const db = supabaseAdmin();
-  const { data: before } = await db.from("projects").select("status, address, package, shoot_at, calendar_event_id, clients(email, name)").eq("id", id).single();
+  const { data: before } = await db.from("projects").select("status, address, package, sqft, shoot_at, calendar_event_id, clients(email, name)").eq("id", id).single();
   const patch: Record<string, unknown> = { status, drive_folder_id: folder };
   const shoot = shootLocal ? fromEasternLocal(shootLocal) : null;
   if (shoot) patch.shoot_at = shoot.toISOString();
@@ -47,10 +47,10 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   if (before?.calendar_event_id) {
     if (status === "cancelled") await deleteEvent(before.calendar_event_id);
     else if (shoot && shoot.toISOString() !== new Date(before.shoot_at ?? 0).toISOString())
-      await moveEvent(before.calendar_event_id, { title: `${before.package} · ${client?.name ?? ""}`, start: shoot, minutes: booking.shootMinutes, location: before.address });
+      await moveEvent(before.calendar_event_id, { title: `${before.package} · ${client?.name ?? ""}`, start: shoot, minutes: shootMinutes(before.package, (before.sqft ?? 0) > 4000), location: before.address });
   } else if (shoot && status !== "cancelled" && calendarEnabled()) {
     // Projects added by hand get a calendar event as soon as they have a shoot time.
-    const eventId = await createEvent({ title: `${before?.package} · ${client?.name ?? ""}`, start: shoot, minutes: booking.shootMinutes, location: before?.address, description: client?.email });
+    const eventId = await createEvent({ title: `${before?.package} · ${client?.name ?? ""}`, start: shoot, minutes: shootMinutes(before?.package ?? "", (before?.sqft ?? 0) > 4000), location: before?.address, description: client?.email });
     if (eventId) await db.from("projects").update({ calendar_event_id: eventId }).eq("id", id);
     else calendarFailed = true;
   }

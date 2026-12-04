@@ -58,8 +58,9 @@ test("a client can book a shoot end to end (preview mode)", async ({ page }) => 
   await page.getByText("Real Estate", { exact: true }).click();
   await page.getByLabel("House tour", { exact: true }).selectOption("Walkthrough + Agent + Drone");
   await expect(page.locator("p", { hasText: /^\$475$/ })).toBeVisible();
-  await page.locator("button:not([disabled])", { hasText: /^\d{1,2}:\d{2} [AP]M$/ }).first().click();
+  await expect(page.getByText(/Enter the address above/)).toBeVisible();
   await page.getByLabel("Property address").fill("123 Test Ln, Bel Air, MD");
+  await page.locator("button:not([disabled])", { hasText: /^\d{1,2}:\d{2} [AP]M$/ }).first().click();
   await page.getByLabel("Your name").fill("Test Agent");
   await page.getByLabel("Email").fill("test@example.com");
   await expect(submit).toBeEnabled();
@@ -82,8 +83,8 @@ test("every content type can be chosen, each with its own options", async ({ pag
 
 test("booking rejects a bad email", async ({ page }) => {
   await page.goto("/book?type=real-estate");
-  await page.locator("button:not([disabled])", { hasText: /^\d{1,2}:\d{2} [AP]M$/ }).first().click();
   await page.getByLabel("Property address").fill("123 Test Ln");
+  await page.locator("button:not([disabled])", { hasText: /^\d{1,2}:\d{2} [AP]M$/ }).first().click();
   await page.getByLabel("Your name").fill("Test");
   await page.getByLabel("Email").evaluate((el: HTMLInputElement) => { el.type = "text"; el.value = "not-an-email"; });
   await page.getByRole("button", { name: /confirm booking/i }).click();
@@ -124,6 +125,7 @@ test("file download route refuses unknown projects", async ({ request }) => {
 test("admin can open and save a project (preview mode)", async ({ page }) => {
   await page.goto("/admin");
   const row = page.locator("form", { hasText: "14 Harbor View Ct" });
+  await expect(row.getByRole("button", { name: "Save" })).toHaveCount(0); // nothing changed yet
   await row.getByLabel("Drive folder link").fill("not a link");
   await row.getByRole("button", { name: "Save" }).click();
   await expect(row.getByRole("status")).toBeVisible();

@@ -3,7 +3,9 @@ import { demoMode, env } from "@/lib/config";
 import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
 import { getFile, listFolder, type DriveFile } from "@/lib/drive";
 import { booking, listings } from "@/content/site";
-import { calendarBusy } from "@/lib/calendar";
+import { calendarEvents } from "@/lib/calendar";
+import { geocode } from "@/lib/geo";
+import { shootMinutes, type Appt } from "@/lib/slots";
 import type { Busy } from "@/lib/slots";
 
 export type Status = "requested" | "scheduled" | "shot" | "editing" | "delivered" | "cancelled";
@@ -91,14 +93,24 @@ export async function allProjects(): Promise<Project[]> {
   return (data as Project[]) ?? [];
 }
 
-/** Busy blocks from booked shoots plus Drew's Google Calendar. */
-export async function busySlots(from: Date, to: Date): Promise<Busy[]> {
-  const block = (iso: string): Busy => ({ start: iso, end: new Date(new Date(iso).getTime() + booking.shootMinutes * 60_000).toISOString() });
-  const google = calendarBusy(from, to);
-  if (demoMode) return [...demoProjects.filter((p) => p.shoot_at).map((p) => block(p.shoot_at!)), ...(await google)];
-  const pad = booking.shootMinutes * 60_000;
-  const { data } = await supabaseAdmin().from("projects").select("shoot_at").gte("shoot_at", new Date(from.getTime() - pad).toISOString()).lte("shoot_at", to.toISOString()).neq("status", "cancelled").not("shoot_at", "is", null);
-  return [...(data ?? []).map((r: { shoot_at: string }) => block(r.shoot_at)), ...(await google)];
+/**
+ * Everything already on Drew's days between from and to, with where it is: booked shoots (from the database)
+ * plus his Google Calendar events. Booked shoots also live on the calendar, so those copies are skipped.
+ */
+export async function appointments(from: Date, to: Date): Promise<Appt[]> {
+  const events = calendarEvents(from, to);
+  const rows: { shoot_at: string; package: string; sqft: number | null; address: string; lat: number | null; lon: number | null; duration_min: number | null; calendar_event_id: string | null }[] = demoMode
+    ? demoProjects.filter((p) => p.shoot_at).map((p) => ({ shoot_at: p.shoot_at!, package: p.package, sqft: p.sqft, address: p.address, lat: null, lon: null, duration_min: null, calendar_event_id: null }))
+    : ((await supabaseAdmin().from("projects").select("shoot_at, package, sqft, address, lat, lon, duration_min, calendar_event_id")
+        .gte("shoot_at", new Date(from.getTime() - 6 * 3600_000).toISOString()).lte("shoot_at", to.toISOString()).neq("status", "cancelled").not("shoot_at", "is", null)).data ?? []);
+  const ours = new Set(rows.map((r) => r.calendar_event_id).filter(Boolean));
+  const shoots = await Promise.all(rows.map(async (r): Promise<Appt> => {
+    const start = Date.parse(r.shoot_at);
+    const minutes = r.duration_min ?? shootMinutes(r.package, (r.sqft ?? 0) > 4000);
+    return { start, end: start + minutes * 60_000, at: r.lat != null && r.lon != null ? { lat: r.lat, lon: r.lon } : await geocode(r.address) };
+  }));
+  const cal = await Promise.all((await events).filter((e) => !ours.has(e.id)).map(async (e): Promise<Appt> => ({ start: e.start, end: e.end, at: await geocode(e.location) })));
+  return [...shoots, ...cal];
 }
 
 /** Project the current viewer may access: their own, or any project for admins. */

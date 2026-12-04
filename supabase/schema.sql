@@ -87,3 +87,9 @@ alter table public.revision_requests
   add column file_id text,
   add column file_name text,
   add column at_seconds numeric check (at_seconds is null or at_seconds >= 0);
+
+-- Travel-aware booking: where each shoot is and how long it blocks the calendar.
+alter table public.projects add column lat double precision, add column lon double precision, add column duration_min int;
+create table public.geocodes (query text primary key, lat double precision, lon double precision, created_at timestamptz not null default now());
+alter table public.geocodes enable row level security;
+grant select, insert, update on public.geocodes to service_role;

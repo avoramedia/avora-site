@@ -42,10 +42,41 @@ export async function calendarBusy(from: Date, to: Date): Promise<Busy[]> {
   }
 }
 
+export type CalEvent = { id: string; start: number; end: number; location: string | null };
+
+/** Timed events on Drew's calendar (with locations), skipping all-day and "free" events. Never throws. */
+export async function calendarEvents(from: Date, to: Date): Promise<CalEvent[]> {
+  if (!calendarEnabled()) return [];
+  try {
+    const t = await googleToken(SCOPE);
+    const out: CalEvent[] = [];
+    let pageToken = "";
+    do {
+      const u = new URL(`${API}/calendars/${encodeURIComponent(env.calendarId)}/events`);
+      u.search = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "250", fields: "nextPageToken,items(id,start,end,location,transparency,status)", ...(pageToken ? { pageToken } : {}) }).toString();
+      const r = await fetch(u, { headers: { authorization: `Bearer ${t}` } });
+      if (!r.ok) { console.error("calendar events", r.status, await r.text()); return out; }
+      const j = (await r.json()) as { nextPageToken?: string; items: { id: string; start: { dateTime?: string }; end: { dateTime?: string }; location?: string; transparency?: string; status?: string }[] };
+      for (const e of j.items) {
+        if (!e.start.dateTime || !e.end.dateTime || e.transparency === "transparent" || e.status === "cancelled") continue;
+        out.push({ id: e.id, start: Date.parse(e.start.dateTime), end: Date.parse(e.end.dateTime), location: e.location ?? null });
+      }
+      pageToken = j.nextPageToken ?? "";
+    } while (pageToken);
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 type EventInput = { title: string; start: Date; minutes: number; location?: string; description?: string };
+
+// Google Calendar's red ("Tomato", colorId 11): the color Drew uses for shoots.
+export const SHOOT_COLOR = "11";
 
 const body = (e: EventInput) => ({
   summary: e.title,
+  colorId: SHOOT_COLOR,
   location: e.location,
   description: e.description,
   start: { dateTime: e.start.toISOString(), timeZone: "America/New_York" },

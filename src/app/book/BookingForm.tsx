@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { createBooking } from "./actions";
 import { DatePicker } from "./DatePicker";
 import { AddToCalendar } from "./AddToCalendar";
@@ -8,19 +8,42 @@ import type { BookCategory } from "@/content/site";
 
 const field = "w-full rounded-xl border border-line bg-coal px-4 py-3.5 text-base outline-none transition-colors focus:border-silver";
 
-export function BookingForm({ menu, days, initialType, initialOption, sizes }: { menu: BookCategory[]; days: Day[]; initialType: string; initialOption: string; sizes: string[] }) {
+export function BookingForm({ menu, initialType, initialOption, sizes }: { menu: BookCategory[]; initialType: string; initialOption: string; sizes: string[] }) {
   const [state, action, pending] = useActionState(createBooking, null);
   const [type, setType] = useState(initialType);
   const cat = menu.find((c) => c.key === type);
   const [option, setOption] = useState(initialOption || cat?.options[0]?.name || "");
-  const [day, setDay] = useState(days[0]?.key ?? "");
+  const [address, setAddress] = useState("");
+  const [size, setSize] = useState(sizes[0] ?? "");
+  const [days, setDays] = useState<Day[] | null>(null);
+  const [found, setFound] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [day, setDay] = useState("");
   const [slot, setSlot] = useState("");
-  const current = days.find((d) => d.key === day);
+  const large = !!cat?.askSize && /over/i.test(size);
+
+  // Open times depend on where the shoot is and how long it runs, so they're fetched once the address is in.
+  useEffect(() => {
+    if (!cat?.needsShoot || !option || address.trim().length < 6) { setDays(null); return; }
+    let live = true;
+    setLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/slots?${new URLSearchParams({ address, package: option, large: large ? "1" : "0" })}`);
+        const j = (await r.json()) as { days: Day[]; found: boolean };
+        if (!live) return;
+        setDays(j.days); setFound(j.found);
+        setDay((d) => (j.days.some((x) => x.key === d) ? d : j.days[0]?.key ?? ""));
+        setSlot((s) => (j.days.some((x) => x.slots.some((y) => y.iso === s)) ? s : ""));
+      } catch { if (live) setDays([]); }
+      finally { if (live) setLoading(false); }
+    }, 600);
+    return () => { live = false; clearTimeout(t); };
+  }, [cat?.needsShoot, option, address, large]);
   const chosen = cat?.options.find((o) => o.name === option);
 
   const pickType = (c: BookCategory) => { setType(c.key); setOption(c.options[0].name); setSlot(""); };
   const ready = !!cat && !!chosen && (!cat.needsShoot || !!slot);
-  const step = (n: number) => (cat && !cat.needsShoot && n > 2 ? n - 1 : n);
 
   if (state?.ok) {
     return (
@@ -64,10 +87,33 @@ export function BookingForm({ menu, days, initialType, initialOption, sizes }: {
       </fieldset>
 
       {cat?.needsShoot && (
+        <fieldset className="grid min-w-0 gap-4 md:grid-cols-3">
+          <legend className="mb-4 text-lg">2. {cat.askSize ? "Where's the property?" : "Where are we shooting?"}</legend>
+          <div className={cat.askSize ? "md:col-span-2" : "md:col-span-3"}>
+            <label htmlFor="address" className="mb-2 block text-sm text-mist">{cat.askSize ? "Property address" : "Business name and address"}</label>
+            <input id="address" name="address" required autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Street, city, state" className={field} />
+          </div>
+          {cat.askSize && (
+            <div><label htmlFor="size" className="mb-2 block text-sm text-mist">Home size</label>
+              <select id="size" name="size" value={size} onChange={(e) => setSize(e.target.value)} className={field}>{sizes.map((s) => <option key={s}>{s}</option>)}</select></div>
+          )}
+        </fieldset>
+      )}
+
+      {cat?.needsShoot && (
         <fieldset className="min-w-0">
-          <legend className="text-lg">2. Date and time <span className="text-sm text-mist">(Eastern)</span></legend>
-          {days.length === 0 ? <p className="mt-4 text-mist">No open times right now. Email drew@avoramedia.co.</p> : (
-            <DatePicker days={days} day={day} slot={slot} onDay={(k) => { setDay(k); setSlot(""); }} onSlot={setSlot} />
+          <legend className="text-lg">3. Date and time <span className="text-sm text-mist">(Eastern)</span></legend>
+          {address.trim().length < 6 ? (
+            <p className="mt-4 rounded-2xl border border-dashed border-line p-6 text-mist">Enter the address above and we&apos;ll show the times that work with the schedule, travel included.</p>
+          ) : days === null || (loading && !days.length) ? (
+            <p className="mt-4 rounded-2xl border border-line p-6 text-mist" role="status">Finding times that fit…</p>
+          ) : days.length === 0 ? (
+            <p className="mt-4 text-mist">No open times in the next few weeks. Email drew@avoramedia.co and we&apos;ll fit you in.</p>
+          ) : (
+            <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
+              {!found && <p className="mt-3 text-sm text-mist">We couldn&apos;t pin that address exactly, so these times include a standard drive allowance.</p>}
+              <DatePicker days={days} day={day} slot={slot} onDay={(k) => { setDay(k); setSlot(""); }} onSlot={setSlot} />
+            </div>
           )}
           <input type="hidden" name="slot" value={slot} />
         </fieldset>
@@ -75,17 +121,7 @@ export function BookingForm({ menu, days, initialType, initialOption, sizes }: {
 
       {cat && (
         <fieldset className="grid min-w-0 gap-4 md:grid-cols-2">
-          <legend className="mb-4 text-lg">{step(3)}. {cat.needsShoot ? (cat.askSize ? "Property and contact" : "Location and contact") : "Your details"}</legend>
-          {cat.needsShoot && (
-            <div className={cat.askSize ? "md:col-span-2" : "md:col-span-2"}>
-              <label htmlFor="address" className="mb-2 block text-sm text-mist">{cat.askSize ? "Property address" : "Where are we shooting?"}</label>
-              <input id="address" name="address" required autoComplete="street-address" placeholder={cat.askSize ? "" : "Business name and address"} className={field} />
-            </div>
-          )}
-          {cat.askSize && (
-            <div><label htmlFor="size" className="mb-2 block text-sm text-mist">Home size</label>
-              <select id="size" name="size" className={field}>{sizes.map((s) => <option key={s}>{s}</option>)}</select></div>
-          )}
+          <legend className="mb-4 text-lg">{cat.needsShoot ? 4 : 2}. Your details</legend>
           <div><label htmlFor="name" className="mb-2 block text-sm text-mist">Your name</label><input id="name" name="name" required autoComplete="name" className={field} /></div>
           <div><label htmlFor="email" className="mb-2 block text-sm text-mist">Email</label><input id="email" name="email" type="email" required autoComplete="email" className={field} /></div>
           <div><label htmlFor="phone" className="mb-2 block text-sm text-mist">Phone</label><input id="phone" name="phone" type="tel" autoComplete="tel" className={field} /></div>
@@ -97,7 +133,7 @@ export function BookingForm({ menu, days, initialType, initialOption, sizes }: {
       <div className="flex flex-col gap-4 border-t border-line pt-8 md:flex-row md:items-center md:justify-between">
         <p className="text-sm text-mist">{chosen ? `${chosen.name} · ${chosen.price}` : "Choose what you'd like to book."}</p>
         <button disabled={pending || !ready} className="press shine rounded-full bg-ivory px-10 py-4 text-sm font-medium text-ink disabled:pointer-events-none disabled:opacity-40">
-          {pending ? "Booking…" : !cat ? "Choose a type to continue" : !ready ? "Pick a time to continue" : cat.needsShoot ? "Confirm booking" : "Send request"}
+          {pending ? "Booking…" : !cat ? "Choose a type to continue" : !ready ? (address.trim().length < 6 ? "Add the address to continue" : "Pick a time to continue") : cat.needsShoot ? "Confirm booking" : "Send request"}
         </button>
       </div>
       {state && !state.ok && <p role="alert" className="text-red-300">{state.message}</p>}

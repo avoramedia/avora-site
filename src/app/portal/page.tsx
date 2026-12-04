@@ -15,7 +15,7 @@ export default async function Portal() {
   const projects = await myProjects();
   const upcoming = projects.filter((p) => p.status !== "delivered" && p.status !== "cancelled");
   const delivered = projects.filter((p) => p.status === "delivered");
-  const first = viewer.name.split(" ")[0];
+  const first = viewer.name.includes("@") ? null : viewer.name.split(" ")[0];
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-28 md:px-8 md:pt-36">
@@ -23,9 +23,9 @@ export default async function Portal() {
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div>
           <p className="eyebrow">Client portal</p>
-          <h1 className="display mt-3 text-5xl md:text-7xl">Hi, {first}.</h1>
+          <h1 className="display mt-3 text-5xl md:text-7xl">{first ? `Hi, ${first}.` : "Welcome back."}</h1>
         </div>
-        <div className="flex gap-3">
+        <div className="flex shrink-0 flex-wrap gap-3 whitespace-nowrap">
           {viewer.isAdmin && <Link href="/admin" className="rounded-full border border-line px-5 py-3 text-sm hover:border-ivory">Admin</Link>}
           <Link href="/book" className="rounded-full bg-ivory px-6 py-3 text-sm font-medium text-ink">Book a new shoot</Link>
           <form action={signOut}><button className="rounded-full px-4 py-3 text-sm text-mist hover:text-ivory">Sign out</button></form>

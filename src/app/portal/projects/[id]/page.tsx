@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getViewer, myProject, projectFiles } from "@/lib/data";
+import { getViewer, projectForViewer, projectFiles } from "@/lib/data";
 import { demoMode } from "@/lib/config";
 import { StatusTrack, fmtDate } from "@/components/portal/Status";
 import { Gallery, type GalleryGroup } from "@/components/portal/Gallery";
@@ -12,7 +12,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   await connection();
   const { id } = await params;
   if (!(await getViewer())) redirect("/portal/login");
-  const p = await myProject(id);
+  const p = await projectForViewer(id); // clients see their own; admins see any
   if (!p) notFound();
 
   let groups: GalleryGroup[] = [];

@@ -34,7 +34,12 @@ test("home shows the real price sheet and brand", async ({ page }) => {
   const panel = page.getByRole("tabpanel");
   for (const p of ["$300", "$475"]) await expect(panel.getByText(p, { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /Monthly Content/ }).click();
-  for (const p of ["$750/mo", "$2,100/mo"]) await expect(panel.getByText(p, { exact: true })).toBeVisible();
+  await expect(panel.getByText("$1,000/mo", { exact: true })).toBeVisible();
+  await expect(panel.getByText("$750/mo")).toHaveCount(0);
+  await panel.getByRole("link", { name: "Let's talk" }).click();
+  await expect(page).toHaveURL(/\/book\?type=plans/);
+  await expect(page.getByRole("radio", { name: /Monthly Content/ })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Send request" })).toBeVisible();
   await expect(page.getByText(/DRAFT/)).toHaveCount(0);
 });
 

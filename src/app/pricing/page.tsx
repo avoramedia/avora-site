@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { largeHomeFee, monthlyPlans, packages, planTerms, singleVideos } from "@/content/site";
+import { largeHomeFee, monthlyFrom, packages, singleVideos } from "@/content/site";
 
 export const metadata = { title: "Pricing | Avora Media" };
 
@@ -39,17 +39,13 @@ export default function Pricing() {
           <Link href="/book?package=signature%20reel" className="mt-6 inline-block text-sm underline underline-offset-4">Book a Signature Reel</Link>
         </div>
         <div>
-          <h2 className="display text-3xl md:text-4xl">Monthly plans</h2>
-          <p className="mt-2 text-mist">{planTerms}</p>
-          <ul className="mt-6 divide-y divide-line border-y border-line">
-            {monthlyPlans.map((p) => (
-              <li key={p.name} className="flex items-baseline justify-between gap-6 py-4">
-                <span><span className="block">{p.name}</span><span className="text-sm text-mist">{p.items.join(" + ")}</span></span>
-                <span className="whitespace-nowrap font-semibold text-silver">{p.price}{p.per}</span>
-              </li>
-            ))}
-          </ul>
-          <Link href="/book?type=plans" className="mt-6 inline-block text-sm underline underline-offset-4">Start a plan</Link>
+          <h2 className="display text-3xl md:text-4xl">Monthly content</h2>
+          <div className="mt-6 border-y border-line py-6">
+            <p className="text-sm text-mist">Starting at</p>
+            <p className="display mt-1 text-5xl">{monthlyFrom.price}<span className="text-xl text-mist">{monthlyFrom.per}</span></p>
+            <ul className="mt-4 space-y-1 text-sm text-mist">{monthlyFrom.points.map((x) => <li key={x}>— {x}</li>)}</ul>
+          </div>
+          <Link href="/book?type=plans" className="mt-6 inline-block text-sm underline underline-offset-4">Let&apos;s talk</Link>
         </div>
       </section>
     </main>

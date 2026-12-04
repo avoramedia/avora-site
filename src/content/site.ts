@@ -77,6 +77,8 @@ export const monthlyPlans = [
   { name: "Pro", price: "$2,100", per: "/mo", items: ["10 reels a month", "A brand video every quarter"] },
 ];
 export const planTerms = "For agents and businesses. 3-month minimum.";
+// What the site shows for monthly content: one starting price and a "Let's talk" request (no plan list, no shoot booking).
+export const monthlyFrom = { price: "$1,000", per: "/mo", points: ["Reels every month, shot and edited for you", "Planned around your listings, brand and goals", "For agents and businesses. 3-month minimum."] };
 
 export const steps = [
   { n: "01", title: "Book online", body: "Pick a package and an open time. You get a confirmation and it's on our calendar instantly." },
@@ -108,7 +110,7 @@ export const booking = {
 
 // Booking menu: content types first, then the specific option (a dropdown) inside each type.
 export type BookOption = { name: string; price: string };
-export type BookCategory = { key: string; title: string; blurb: string; needsShoot: boolean; askSize?: boolean; options: BookOption[]; note?: string };
+export type BookCategory = { key: string; title: string; blurb: string; needsShoot: boolean; askSize?: boolean; inquiry?: boolean; options: BookOption[]; note?: string };
 
 export const bookingMenu: BookCategory[] = [
   { key: "real-estate", title: "Real Estate", blurb: "Cinematic house tours, with drone and agent on camera options.", needsShoot: true, askSize: true,
@@ -119,8 +121,8 @@ export const bookingMenu: BookCategory[] = [
       { name: "Signature Reel + Drone", price: "$425" },
       { name: "Try-it Video (new businesses)", price: "$250" },
     ], note: "New business? The try-it video is credited to your first month if you sign up for a monthly plan." },
-  { key: "plans", title: "Monthly Content", blurb: "Reels every month for agents and businesses. 3-month minimum.", needsShoot: true,
-    options: monthlyPlans.map((p) => ({ name: `${p.name} plan: ${p.items.join(" + ")}`, price: `${p.price}${p.per}` })), note: "Pick a time for your first shoot. We'll plan the rest of the month together." },
+  { key: "plans", title: "Monthly Content", blurb: "Reels every month for agents and businesses. 3-month minimum.", needsShoot: false, inquiry: true,
+    options: [{ name: "Monthly content", price: `Starting at ${monthlyFrom.price}${monthlyFrom.per}` }], note: "Tell us about your brand and goals. We'll reply with a plan that fits." },
 ];
 
 export const bookableNames = bookingMenu.flatMap((c) => c.options.map((o) => o.name));

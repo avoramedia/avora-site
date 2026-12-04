@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingMenu, monthlyPlans, packages, singleVideos, largeHomeFee } from "@/content/site";
+import { bookingMenu, monthlyFrom, monthlyPlans, packages, singleVideos, largeHomeFee } from "@/content/site";
 
 // Guards the price sheet Drew sent on 2026-12-04 so a typo can't ship.
 describe("price sheet", () => {
@@ -12,6 +12,8 @@ describe("price sheet", () => {
   it("single videos and plans", () => {
     expect(singleVideos.map((v) => v.price)).toEqual(["$325", "$250"]);
     expect(monthlyPlans.map((p) => p.price)).toEqual(["$750", "$1,350", "$2,100"]);
+    expect(monthlyFrom.price).toBe("$1,000"); // what the site advertises
+    expect(bookingMenu.find((c) => c.key === "plans")).toMatchObject({ inquiry: true, needsShoot: false });
   });
   it("booking menu offers every content type, with house tours under Real Estate", () => {
     expect(bookingMenu.map((c) => c.title)).toEqual(["Real Estate", "Brand Content", "Monthly Content"]);

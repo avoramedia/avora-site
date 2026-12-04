@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import type { BookCategory } from "@/content/site";
+import { monthlyFrom, type BookCategory } from "@/content/site";
 
 // Services = what you can book. Pick a type, see its options and prices, book any of them in one tap.
 export function ServicesTabs({ menu, details }: { menu: BookCategory[]; details: Record<string, string[]> }) {
@@ -19,7 +19,7 @@ export function ServicesTabs({ menu, details }: { menu: BookCategory[]; details:
                 <span className="hidden text-xs text-mist lg:inline">0{i + 1}</span>
                 <span className="whitespace-nowrap text-lg font-semibold lg:text-2xl">{c.title}</span>
               </span>
-              <span className="hidden whitespace-nowrap text-sm text-silver lg:inline">from {c.options[0].price}</span>
+              <span className="hidden whitespace-nowrap text-sm text-silver lg:inline">{c.inquiry ? `from ${monthlyFrom.price}${monthlyFrom.per}` : `from ${c.options[0].price}`}</span>
             </span>
             {active === c.key && <motion.span layoutId="svc-pill" className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-ivory" transition={{ type: "spring", stiffness: 400, damping: 34 }} />}
           </button>
@@ -31,6 +31,14 @@ export function ServicesTabs({ menu, details }: { menu: BookCategory[]; details:
           <motion.div key={cat.key} initial={{ opacity: 0, y: 18, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -12, filter: "blur(6px)" }} transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}>
             <h3 className="display text-4xl md:text-5xl">{cat.title.split(" ")[0]} <em>{cat.title.split(" ").slice(1).join(" ")}</em></h3>
             <p className="mt-3 max-w-lg text-mist">{cat.blurb}</p>
+            {cat.inquiry ? (
+              <div className="mt-8 border-y border-line py-8">
+                <p className="text-sm text-mist">Starting at</p>
+                <p className="display mt-1 text-6xl md:text-7xl">{monthlyFrom.price}<span className="text-2xl text-mist md:text-3xl">{monthlyFrom.per}</span></p>
+                <ul className="mt-6 space-y-2 text-mist">{monthlyFrom.points.map((x) => <li key={x}>— {x}</li>)}</ul>
+                <Link href="/book?type=plans" className="press shine mt-8 inline-block rounded-full bg-ivory px-7 py-3.5 text-sm font-medium text-ink">Let&apos;s talk</Link>
+              </div>
+            ) : (
             <ul className="mt-8 divide-y divide-line border-y border-line">
               {cat.options.map((o, i) => (
                 <motion.li key={o.name} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.06, duration: 0.4 }}
@@ -46,7 +54,8 @@ export function ServicesTabs({ menu, details }: { menu: BookCategory[]; details:
                 </motion.li>
               ))}
             </ul>
-            {cat.note && <p className="mt-4 text-sm text-mist">{cat.note}</p>}
+            )}
+            {cat.note && !cat.inquiry && <p className="mt-4 text-sm text-mist">{cat.note}</p>}
           </motion.div>
         </AnimatePresence>
       </div>

@@ -10,13 +10,16 @@ import { RevisionList } from "@/components/portal/RevisionList";
 import { listings } from "@/content/site";
 import { openRevisions } from "@/lib/revision";
 
-export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ as?: string }> }) {
+export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ as?: string; view?: string }> }) {
   await connection();
   const { id } = await params;
   const signedIn = await getViewer();
   if (!signedIn) redirect("/portal/login");
-  // Preview mode only: ?as=client shows the page the way a client sees it.
-  const viewer = demoMode && (await searchParams).as === "client" ? { ...signedIn, isAdmin: false } : signedIn;
+  // Admins: ?view=client shows the page exactly the way the client sees it (read-only).
+  const sp = await searchParams;
+  const preview = signedIn.isAdmin && sp.view === "client"; // read-only look at the client's page
+  const actAsClient = demoMode && sp.as === "client"; // preview mode only: try the page as a client would use it
+  const viewer = preview || actAsClient ? { ...signedIn, isAdmin: false } : signedIn;
   const p = await projectForViewer(id); // clients see their own; admins see any
   if (!p) notFound();
   const revisions = await revisionsFor(p.id, viewer.isAdmin);
@@ -37,7 +40,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-28 md:px-8 md:pt-36">
-      <Link href="/portal" className="text-sm text-mist hover:text-ivory">← All projects</Link>
+      {preview && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-300/30 bg-sky-300/10 px-4 py-3 text-sm text-sky-100">
+          <span>👀 Client view. This is what your client sees.</span>
+          <Link href={`/portal/projects/${p.id}`} className="rounded-full bg-ivory px-4 py-1.5 font-medium text-ink">Back to admin view</Link>
+        </div>
+      )}
+      <Link href={preview ? `/portal?as=${p.client_id}` : "/portal"} className="text-sm text-mist hover:text-ivory">← All projects</Link>
       <div className="mt-6 flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div>
           <p className="eyebrow">{p.package}{p.add_ons.length ? ` + ${p.add_ons.join(", ")}` : ""}</p>
@@ -49,7 +58,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {openRevisions(p) > 0 && (
         <p className="mt-6 inline-flex items-center gap-3 rounded-full bg-orange-300/10 px-4 py-2 text-sm text-orange-100">
           <span className="size-2 animate-pulse rounded-full bg-orange-300" />
-          {viewer.isAdmin ? `In revision · ${openRevisions(p)} open ${openRevisions(p) === 1 ? "request" : "requests"}` : "Revision in progress. We'll email you when the updated files are ready."}
+          {viewer.isAdmin && !preview ? `In revision · ${openRevisions(p)} open ${openRevisions(p) === 1 ? "request" : "requests"}` : "Revision in progress. We'll email you when the updated files are ready."}
         </p>
       )}
 
@@ -62,7 +71,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         ) : filesError ? (
           <p className="rounded-2xl border border-line p-8 text-mist">We couldn&apos;t load your files right now. Refresh in a moment, or email drew@avoramedia.co.</p>
         ) : (
-          <Gallery groups={groups} title={p.address} projectId={p.id} notes={revisions} canComment={!viewer.isAdmin} />
+          <Gallery groups={groups} title={p.address} projectId={p.id} notes={revisions} canComment={!viewer.isAdmin && !preview} />
         )}
       </section>
 
@@ -75,7 +84,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         <section className="mt-20 max-w-2xl">
           <h2 className="text-xl">Need a change?</h2>
           <p className="mt-2 text-mist">Each film includes one round of revisions. Easiest way: pause a film where you want a change and tap <b className="text-ivory">Add a note</b>. Your note is pinned to that moment. For anything general, write it here.</p>
-          <RevisionForm projectId={p.id} />
+          {preview ? <p className="mt-6 rounded-xl border border-dashed border-line px-4 py-3 text-sm text-mist">The client&apos;s change request box shows here.</p> : <RevisionForm projectId={p.id} />}
           {revisions.length > 0 && <><h3 className="mt-10 text-sm text-mist">Your requests</h3><RevisionList items={revisions} /></>}
         </section>
       )}

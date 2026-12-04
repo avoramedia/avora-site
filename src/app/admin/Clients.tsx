@@ -26,7 +26,8 @@ function Row({ c }: { c: ClientRow }) {
   const dirty = value.trim().toLowerCase() !== (c.email ?? "");
   return (
     <form action={action} className="grid items-center gap-2 rounded-xl border border-line bg-coal p-3 md:grid-cols-[14rem_1fr]">
-      <p className="text-sm">{c.name} <span className="text-mist">· {c.projects.length} {c.projects.length === 1 ? "project" : "projects"}</span></p>
+      <p className="flex flex-wrap items-center gap-x-3 text-sm">{c.name} <span className="text-mist">· {c.projects.length} {c.projects.length === 1 ? "project" : "projects"}</span>
+        <a href={`/portal?as=${c.id}`} className="text-xs text-sky-200 underline underline-offset-4">View as client</a></p>
       <div className="flex items-center gap-2">
         <input name="email" type="email" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Add email" aria-label={`Email for ${c.name}`} className={input} />
         {(dirty || pending) && <button disabled={pending} className="rounded-full bg-ivory px-4 py-2 text-sm font-medium text-ink disabled:opacity-60">{pending ? "…" : "Save"}</button>}

@@ -18,7 +18,7 @@ const label: Record<string, string> = { requested: "Requested", scheduled: "Sche
 type Filter = "all" | "active" | "delivered";
 
 /** Every listing the client has with us: search by address, filter by stage, sort. */
-export function Library({ projects }: { projects: Project[] }) {
+export function Library({ projects, suffix = "" }: { projects: Project[]; suffix?: string }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<"new" | "az">("new");
@@ -69,7 +69,7 @@ export function Library({ projects }: { projects: Project[] }) {
           <AnimatePresence initial={false}>
             {list.map((p) => (
               <motion.li key={p.id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.25 }}>
-                <Card p={p} />
+                <Card p={p} suffix={suffix} />
               </motion.li>
             ))}
           </AnimatePresence>
@@ -79,12 +79,12 @@ export function Library({ projects }: { projects: Project[] }) {
   );
 }
 
-function Card({ p }: { p: Project }) {
+function Card({ p, suffix }: { p: Project; suffix: string }) {
   const [img, setImg] = useState(p.status === "delivered");
   const shown = inRevision(p) ? "revision" : p.status;
   const when = inRevision(p) ? "Changes in progress" : p.status === "delivered" ? `Delivered ${fmtDate(p.delivered_at, false)}` : p.shoot_at ? `Shoot ${fmtDate(p.shoot_at)}` : "Shoot to be scheduled";
   return (
-    <Link href={`/portal/projects/${p.id}`} className="group block overflow-hidden rounded-3xl border border-line bg-coal transition-colors hover:border-zinc-500">
+    <Link href={`/portal/projects/${p.id}${suffix}`} className="group block overflow-hidden rounded-3xl border border-line bg-coal transition-colors hover:border-zinc-500">
       <div className={`relative aspect-[4/3] overflow-hidden bg-gradient-to-br ${glow[shown]} via-coal to-ink`}>
         {img && (
           // eslint-disable-next-line @next/next/no-img-element

@@ -303,3 +303,23 @@ test("a change request puts the project in Revision until Drew re-delivers", asy
   await row.getByRole("button", { name: /Revision delivered/ }).click();
   await expect(row.getByText("Revision delivered (preview mode, nothing stored).")).toBeVisible();
 });
+
+test("admin can open any client's portal as they see it", async ({ page }) => {
+  await page.goto("/admin");
+  await page.locator("form", { has: page.getByLabel("Email for Jody Buck", { exact: true }) }).getByRole("link", { name: "View as client" }).click();
+  await expect(page.getByText(/exactly what/)).toContainText("Jody Buck");
+  await expect(page.getByRole("heading", { name: /Hi, Jody/ })).toBeVisible();
+  await expect(page.locator("main ul > li")).toHaveCount(3);
+  await page.goto("/admin");
+  await page.locator("form", { hasText: "14 Harbor View Ct" }).getByRole("link", { name: "Client view" }).click();
+  await expect(page.getByText(/Client view\. This is what your client sees/)).toBeVisible();
+});
+
+test("status list has no requested/cancelled; Cancel shoot asks once, then cancels", async ({ page }) => {
+  await page.goto("/admin");
+  const row = page.locator("form", { hasText: "14 Harbor View Ct" });
+  await expect(row.getByLabel("Status").locator("option")).toHaveText(["scheduled", "shot", "editing", "delivered"]);
+  await row.getByRole("button", { name: "Cancel shoot" }).click();
+  await row.getByRole("button", { name: "Yes, cancel" }).click();
+  await expect(row.getByText("Cancelled (preview mode, nothing stored).")).toBeVisible();
+});

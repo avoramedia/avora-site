@@ -82,6 +82,7 @@ function ClientFold({ name, list }: { name: string; list: Project[] }) {
         </span>
         <motion.span animate={{ rotate: open ? 90 : 0 }} className="text-mist">›</motion.span>
       </button>
+      {open && list[0]?.client_id && <a href={`/portal?as=${list[0].client_id}`} className="block border-t border-line/70 px-5 py-2 text-xs text-sky-200 hover:bg-coal">👀 View {name}&apos;s portal</a>}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">

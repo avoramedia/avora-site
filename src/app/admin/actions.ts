@@ -180,3 +180,16 @@ export async function revisionDelivered(id: string, _: unknown, __?: FormData) {
   revalidatePath("/admin");
   return { ok: true, message: c?.email ? "Marked done. Client emailed." : "Marked done." };
 }
+
+/** One-tap cancel: marks the shoot cancelled and removes it from Drew's Google Calendar. No email is sent. */
+export async function cancelShoot(id: string, _: unknown, __?: FormData) {
+  await requireAdmin();
+  if (demoMode) return { ok: true, message: "Cancelled (preview mode, nothing stored)." };
+  const db = supabaseAdmin();
+  const { data: p } = await db.from("projects").select("calendar_event_id").eq("id", id).single();
+  const { error } = await db.from("projects").update({ status: "cancelled", calendar_event_id: null }).eq("id", id);
+  if (error) return { ok: false, message: "Couldn't cancel. Try again." };
+  if (p?.calendar_event_id) await deleteEvent(p.calendar_event_id);
+  revalidatePath("/admin");
+  return { ok: true, message: "Cancelled and removed from your calendar." };
+}

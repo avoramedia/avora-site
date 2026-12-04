@@ -117,6 +117,20 @@ export async function appointments(from: Date, to: Date): Promise<Appt[]> {
   return [...shoots, ...cal];
 }
 
+/** Admin preview: one client and their projects, exactly as their portal lists them. */
+export async function clientPortalForAdmin(clientId: string): Promise<{ client: Client; projects: Project[] } | null> {
+  if (demoMode) {
+    const all = await allProjects();
+    const projects = all.filter((p) => p.client_id === clientId);
+    return projects.length ? { client: projects[0].clients!, projects } : null;
+  }
+  const db = supabaseAdmin();
+  const { data: client } = await db.from("clients").select("*").eq("id", clientId).maybeSingle();
+  if (!client) return null;
+  const { data } = await db.from("projects").select("*, revision_requests(id, created_at)").eq("client_id", clientId).order("created_at", { ascending: false });
+  return { client: client as Client, projects: (data as Project[]) ?? [] };
+}
+
 export type ClientRow = Client & { projects: { id: string }[] };
 /** Every client with how many projects they have, for the admin Clients list. */
 export async function allClients(): Promise<ClientRow[]> {

@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getViewer, myProjects } from "@/lib/data";
+import { clientPortalForAdmin, getViewer, myProjects } from "@/lib/data";
 import { demoMode } from "@/lib/config";
 import { StatusTrack, fmtDate } from "@/components/portal/Status";
 import { Library } from "@/components/portal/Library";
@@ -10,11 +10,15 @@ import { signOut } from "./actions";
 
 export const metadata = { title: "Your projects | Avora Media" };
 
-export default async function Portal() {
+export default async function Portal({ searchParams }: { searchParams: Promise<{ as?: string }> }) {
   await connection();
-  const viewer = await getViewer();
-  if (!viewer) redirect("/portal/login");
-  const projects = await myProjects();
+  const signedIn = await getViewer();
+  if (!signedIn) redirect("/portal/login");
+  // Admin preview: ?as=<client id> shows that client's portal, read-only.
+  const as = (await searchParams).as;
+  const preview = signedIn.isAdmin && as ? await clientPortalForAdmin(as) : null;
+  const viewer = preview ? { ...signedIn, name: preview.client.name, isAdmin: false } : signedIn;
+  const projects = preview ? preview.projects : await myProjects();
   const now = Date.now();
   const active = projects.filter((p) => (p.status !== "delivered" && p.status !== "cancelled") || inRevision(p));
   const ready = projects.filter((p) => p.status === "delivered" && !inRevision(p));
@@ -25,7 +29,13 @@ export default async function Portal() {
   return (
     <main className="relative mx-auto max-w-6xl px-5 pb-24 pt-28 md:px-8 md:pt-36">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[30rem] bg-[radial-gradient(55%_50%_at_15%_5%,rgba(110,231,183,0.07),transparent),radial-gradient(45%_40%_at_90%_0%,rgba(125,211,252,0.07),transparent)]" />
-      {demoMode && <p className="mb-8 rounded-2xl border border-silver/40 px-4 py-3 text-sm text-silver">Preview mode with sample projects. Real client data appears once the portal is connected.</p>}
+      {preview && (
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-300/30 bg-sky-300/10 px-4 py-3 text-sm text-sky-100">
+          <span>👀 You&apos;re seeing exactly what <b>{preview.client.name}</b> sees. Nothing here can be changed in this view.</span>
+          <Link href="/admin" className="rounded-full bg-ivory px-4 py-1.5 font-medium text-ink">Back to Admin</Link>
+        </div>
+      )}
+      {demoMode && !preview && <p className="mb-8 rounded-2xl border border-silver/40 px-4 py-3 text-sm text-silver">Preview mode with sample projects. Real client data appears once the portal is connected.</p>}
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div>
           <p className="eyebrow">Client portal</p>
@@ -35,14 +45,14 @@ export default async function Portal() {
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-3 whitespace-nowrap">
-          {viewer.isAdmin && <Link href="/admin" className="rounded-full border border-line px-5 py-3 text-sm hover:border-ivory">Admin</Link>}
+          {!preview && viewer.isAdmin && <Link href="/admin" className="rounded-full border border-line px-5 py-3 text-sm hover:border-ivory">Admin</Link>}
           <Link href="/book" className="press shine rounded-full bg-ivory px-6 py-3 text-sm font-medium text-ink">Book a new shoot</Link>
-          <form action={signOut}><button className="rounded-full px-4 py-3 text-sm text-mist hover:text-ivory">Sign out</button></form>
+          {!preview && <form action={signOut}><button className="rounded-full px-4 py-3 text-sm text-mist hover:text-ivory">Sign out</button></form>}
         </div>
       </div>
 
       {next && (
-        <Link href={`/portal/projects/${next.id}`} className="group mt-12 block rounded-3xl border border-line bg-gradient-to-br from-coal via-coal to-ink p-6 transition-colors hover:border-zinc-500 md:p-8">
+        <Link href={`/portal/projects/${next.id}${preview ? "?view=client" : ""}`} className="group mt-12 block rounded-3xl border border-line bg-gradient-to-br from-coal via-coal to-ink p-6 transition-colors hover:border-zinc-500 md:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs uppercase tracking-[0.25em] text-mist">Up next</p>
@@ -55,7 +65,7 @@ export default async function Portal() {
         </Link>
       )}
 
-      <Library projects={projects} />
+      <Library projects={projects} suffix={preview ? "?view=client" : ""} />
     </main>
   );
 }

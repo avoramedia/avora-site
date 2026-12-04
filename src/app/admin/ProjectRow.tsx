@@ -1,18 +1,21 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { addToCalendar, revisionDelivered, updateProject } from "./actions";
+import { addToCalendar, cancelShoot, revisionDelivered, updateProject } from "./actions";
 import { inRevision, openRevisions } from "@/lib/revision";
 import type { Project } from "@/lib/data";
 import { toEasternLocal } from "@/lib/slots";
 import { fmtDate } from "@/components/portal/Status";
 import { field, tone } from "./look";
 
-const statuses = ["requested", "scheduled", "shot", "editing", "revision", "delivered", "cancelled"];
+// Requested and cancelled aren't picked by hand: requests arrive from the site, and Cancel shoot has its own button.
+const statuses = ["scheduled", "shot", "editing", "revision", "delivered"];
 
 export function ProjectRow({ p }: { p: Project }) {
   const [state, action, pending] = useActionState(updateProject.bind(null, p.id), null);
   const [cal, addCal, adding] = useActionState(addToCalendar.bind(null, p.id), null);
+  const [cancelled, doCancel, cancelling] = useActionState(cancelShoot.bind(null, p.id), null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [changing, setChanging] = useState(!p.shoot_at);
   const [dirty, setDirty] = useState(false);
   useEffect(() => { if (state?.ok) setDirty(false); }, [state]);
@@ -47,12 +50,13 @@ export function ProjectRow({ p }: { p: Project }) {
             <button type="submit" formAction={addCal} disabled={adding} className="rounded-full bg-red-400/15 px-3 py-1 text-xs text-red-200 hover:bg-red-400/25">{adding ? "Adding…" : "＋ Add to my calendar"}</button>
           )}
           <a href={`/portal/projects/${p.id}`} className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-ivory">View</a>
+          <a href={`/portal/projects/${p.id}?view=client`} className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-ivory">Client view</a>
         </div>
       </div>
 
       <div className="mt-5 grid gap-3 border-t border-line/70 pt-4 sm:grid-cols-2 lg:grid-cols-[10rem_1fr_1.4fr_auto] lg:items-end">
         <label><span className="mb-1 block text-xs text-mist">Status</span>
-          <select name="status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${field} w-full capitalize`}>{statuses.filter((s) => s !== "revision" || wasRevision).map((s) => <option key={s}>{s}</option>)}</select>
+          <select name="status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${field} w-full capitalize`}>{(p.status === "requested" && !wasRevision ? ["requested", ...statuses] : statuses).filter((s) => s !== "revision" || wasRevision).map((s) => <option key={s}>{s}</option>)}</select>
           {wasRevision && <input type="hidden" name="was_revision" value="1" />}</label>
         <div><span className="mb-1 block text-xs text-mist">Shoot date</span>
           {changing ? (
@@ -66,13 +70,22 @@ export function ProjectRow({ p }: { p: Project }) {
         </div>
         <label><span className="mb-1 block text-xs text-mist">Drive folder link</span>
           <input name="drive" defaultValue={folder} placeholder="Paste the listing's Drive folder" className={`${field} w-full`} /></label>
-        <div className="flex h-10 items-center">
+        <div className="flex h-10 items-center gap-3">
+          {p.status !== "delivered" && !cancelled?.ok && (confirmCancel ? (
+            <span className="flex items-center gap-2 text-xs">
+              <button type="submit" formAction={doCancel} disabled={cancelling} className="rounded-full bg-red-500/80 px-4 py-2 font-medium text-ivory">{cancelling ? "Cancelling…" : "Yes, cancel"}</button>
+              <button type="button" onClick={() => setConfirmCancel(false)} className="text-mist underline underline-offset-4">Keep</button>
+            </span>
+          ) : (
+            <button type="button" onClick={() => setConfirmCancel(true)} className="rounded-full border border-red-300/30 px-4 py-2 text-xs text-red-200 hover:bg-red-400/10">Cancel shoot</button>
+          ))}
           {(dirty || pending) && (
             <motion.button initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} disabled={pending}
               className="press rounded-full bg-ivory px-5 py-2 text-sm font-medium text-ink disabled:opacity-60">{pending ? "Saving…" : "Save"}</motion.button>
           )}
         </div>
       </div>
+      {cancelled?.message && <p role="status" className={`mt-3 text-sm ${cancelled.ok ? "text-silver" : "text-red-300"}`}>{cancelled.message}</p>}
       {rev?.message && <p role="status" className={`mt-3 text-sm ${rev.ok ? "text-emerald-200" : "text-red-300"}`}>{rev.message}</p>}
       {cal?.message && <p role="status" className={`mt-3 text-sm ${cal.ok ? "text-emerald-200" : "text-red-300"}`}>{cal.message}</p>}
       {state?.message && <p role="status" className={`mt-3 text-sm ${state.ok ? "text-emerald-200" : "text-red-300"}`}>{state.message}</p>}

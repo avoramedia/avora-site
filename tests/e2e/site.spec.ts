@@ -60,7 +60,7 @@ test("a client can book a shoot end to end (preview mode)", async ({ page }) => 
   const submit = page.getByRole("button", { name: /choose a type|pick a time|confirm booking/i });
   await expect(submit).toBeDisabled();
   await page.getByText("Real Estate", { exact: true }).click();
-  await pick(page, "House tour", /^Walkthrough \+ Agent \+ Drone ·/);
+  await pick(page, "House tour", /^Walkthrough \+ Agent \+ Drone\s*\$/);
   await expect(page.locator("p", { hasText: /^\$475$/ })).toBeVisible();
   await expect(page.getByText(/Enter the address above/)).toBeVisible();
   await page.getByLabel("Property address").fill("123 Test Ln, Bel Air, MD");
@@ -82,7 +82,7 @@ test("every content type can be chosen, each with its own options", async ({ pag
     await page.getByText(type, { exact: true }).click();
     const sel = page.getByLabel(label, { exact: true });
     await expect(sel).toBeVisible();
-    await pick(page, label, new RegExp(`^${option.replace(/[+()]/g, "\\$&")} ·`));
+    await pick(page, label, new RegExp(`^${option.replace(/[+()]/g, "\\$&")}\\s*(\\$|Starting)`));
     await expect(sel).toContainText(option);
   }
 });
@@ -413,4 +413,16 @@ test("scripts: Drew writes each reel's script, the client approves or asks for c
   await s.getByRole("tab", { name: /Reel 1/ }).click();
   await expect(s.getByText("Approved ✓")).toBeVisible();
   await expect(s.getByRole("button", { name: "Approve script" })).toHaveCount(0);
+});
+
+test("booking fills in a signed-in client's details", async ({ page }) => {
+  await page.goto("/book?type=brand&as=client");
+  await expect(page.getByText("Filled in from your client account")).toBeVisible();
+  await expect(page.getByLabel("Your name")).not.toHaveValue("");
+  await expect(page.getByLabel("Email")).toHaveValue(/@/);
+  await page.goto("/book?type=brand");
+  await expect(page.getByLabel("Your name")).toHaveValue("");
+  await page.goto("/book?type=plans");
+  await expect(page.getByText("Starting at", { exact: true })).toBeVisible();
+  await expect(page.getByText("$1,000", { exact: true })).toBeVisible();
 });

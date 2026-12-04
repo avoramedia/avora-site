@@ -10,7 +10,9 @@ import type { BookCategory } from "@/content/site";
 
 const field = "w-full rounded-xl border border-line bg-coal px-4 py-3.5 text-base outline-none transition-colors focus:border-silver";
 
-export function BookingForm({ menu, initialType, initialOption, sizes }: { menu: BookCategory[]; initialType: string; initialOption: string; sizes: string[] }) {
+export type Me = { name: string; email: string; phone: string; brokerage: string };
+
+export function BookingForm({ menu, initialType, initialOption, sizes, me = null }: { menu: BookCategory[]; initialType: string; initialOption: string; sizes: string[]; me?: Me | null }) {
   const [state, action, pending] = useActionState(createBooking, null);
   const [type, setType] = useState(initialType);
   const cat = menu.find((c) => c.key === type);
@@ -83,8 +85,8 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
             <label htmlFor="package" className="mb-2 block text-sm text-mist">{cat.key === "real-estate" ? "House tour" : cat.key === "plans" ? "Plan" : "Option"}</label>
             <div className="flex flex-col gap-3 md:flex-row md:items-center">
               <Select id="package" name="package" value={option} onChange={setOption} size="lg" className="md:flex-1"
-                options={cat.options.map((o) => ({ value: o.name, label: `${o.name} · ${o.price}` }))} />
-              {chosen && <p className="display text-4xl md:w-48 md:text-right">{chosen.price}</p>}
+                options={cat.options.map((o) => ({ value: o.name, label: o.name, hint: o.price }))} />
+              {chosen && <Price text={chosen.price} />}
             </div>
             {cat.note && <p className="mt-3 text-sm text-mist">{cat.note}</p>}
           </div>
@@ -127,10 +129,11 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
       {cat && (
         <fieldset className="grid min-w-0 gap-4 md:grid-cols-2">
           <legend className="mb-4 text-lg">{cat.needsShoot ? 4 : 2}. Your details</legend>
-          <div><label htmlFor="name" className="mb-2 block text-sm text-mist">Your name</label><input id="name" name="name" required autoComplete="name" className={field} /></div>
-          <div><label htmlFor="email" className="mb-2 block text-sm text-mist">Email</label><input id="email" name="email" type="email" required autoComplete="email" className={field} /></div>
-          <div><label htmlFor="phone" className="mb-2 block text-sm text-mist">Phone</label><input id="phone" name="phone" type="tel" autoComplete="tel" className={field} /></div>
-          <div className={cat.askSize ? "" : "md:col-span-2"}><label htmlFor="brokerage" className="mb-2 block text-sm text-mist">{cat.askSize ? "Brokerage (optional)" : "Business or brokerage (optional)"}</label><input id="brokerage" name="brokerage" autoComplete="organization" className={field} /></div>
+          {me && <p className="-mt-2 text-sm text-emerald-300 md:col-span-2">✓ Filled in from your client account. Change anything that&apos;s different this time.</p>}
+          <div><label htmlFor="name" className="mb-2 block text-sm text-mist">Your name</label><input id="name" name="name" required autoComplete="name" defaultValue={me?.name} className={field} /></div>
+          <div><label htmlFor="email" className="mb-2 block text-sm text-mist">Email</label><input id="email" name="email" type="email" required autoComplete="email" defaultValue={me?.email} className={field} /></div>
+          <div><label htmlFor="phone" className="mb-2 block text-sm text-mist">Phone</label><input id="phone" name="phone" type="tel" autoComplete="tel" defaultValue={me?.phone} className={field} /></div>
+          <div className={cat.askSize ? "" : "md:col-span-2"}><label htmlFor="brokerage" className="mb-2 block text-sm text-mist">{cat.askSize ? "Brokerage (optional)" : "Business or brokerage (optional)"}</label><input id="brokerage" name="brokerage" autoComplete="organization" defaultValue={me?.brokerage} className={field} /></div>
           <div className="md:col-span-2"><label htmlFor="notes" className="mb-2 block text-sm text-mist">{cat.askSize ? "Access notes (lockbox, gate code, pets)" : "Anything we should know?"}</label><textarea id="notes" name="notes" rows={3} className={field} /></div>
         </fieldset>
       )}
@@ -143,5 +146,18 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
       </div>
       {state && !state.ok && <p role="alert" className="text-red-300">{state.message}</p>}
     </form>
+  );
+}
+
+/** "Starting at $1,000/mo" → small "Starting at" over a big "$1,000" with a small "/mo", so it fits the box. */
+function Price({ text }: { text: string }) {
+  const from = text.startsWith("Starting at");
+  const rest = from ? text.replace("Starting at", "").trim() : text;
+  const [, amount, per] = rest.match(/^(.*?)(\/\w+)?$/) ?? [, rest, ""];
+  return (
+    <p className="shrink-0 whitespace-nowrap md:text-right">
+      {from && <span className="block text-xs uppercase tracking-[0.2em] text-mist">Starting at</span>}
+      <span className="display text-4xl">{amount}</span>{per && <span className="ml-1 text-base text-mist">{per}</span>}
+    </p>
   );
 }

@@ -3,6 +3,7 @@
 Runs in preview mode with sample data until the steps below are done. Everything here is free tier.
 
 ## 1. Supabase (client logins + database)
+Done 2026-12-04: project "AVORA MEDIA" (tmtsggfqdyhwidpspetd), schema applied, auth URLs and Vercel keys set.
 1. Create a free project at supabase.com.
 2. SQL Editor → paste `supabase/schema.sql` → Run.
 3. Authentication → URL Configuration: Site URL `https://www.avoramedia.co`, add redirect `https://www.avoramedia.co/auth/callback`.

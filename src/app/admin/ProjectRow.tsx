@@ -8,18 +8,19 @@ import { toEasternLocal } from "@/lib/slots";
 import { fmtDate } from "@/components/portal/Status";
 import { field, tone } from "./look";
 
-const statuses = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
+const statuses = ["requested", "scheduled", "shot", "editing", "revision", "delivered", "cancelled"];
 
 export function ProjectRow({ p }: { p: Project }) {
   const [state, action, pending] = useActionState(updateProject.bind(null, p.id), null);
   const [cal, addCal, adding] = useActionState(addToCalendar.bind(null, p.id), null);
   const [changing, setChanging] = useState(!p.shoot_at);
   const [dirty, setDirty] = useState(false);
-  const [status, setStatus] = useState(p.status);
   useEffect(() => { if (state?.ok) setDirty(false); }, [state]);
   const [rev, sendRev, sendingRev] = useActionState(revisionDelivered.bind(null, p.id), null);
-  const revising = status === "delivered" && inRevision(p) && !rev?.ok;
-  const t = tone[revising ? "revision" : status] ?? tone.requested;
+  const wasRevision = p.status === "delivered" && inRevision(p);
+  const [status, setStatus] = useState<string>(wasRevision ? "revision" : p.status);
+  const revising = status === "revision" && !rev?.ok;
+  const t = tone[status] ?? tone.requested;
   const notes = revising ? openRevisions(p) : p.revision_requests?.length ?? 0;
   const folder = p.drive_folder_id ? `https://drive.google.com/drive/folders/${p.drive_folder_id}` : "";
   return (
@@ -51,7 +52,8 @@ export function ProjectRow({ p }: { p: Project }) {
 
       <div className="mt-5 grid gap-3 border-t border-line/70 pt-4 sm:grid-cols-2 lg:grid-cols-[10rem_1fr_1.4fr_auto] lg:items-end">
         <label><span className="mb-1 block text-xs text-mist">Status</span>
-          <select name="status" value={status} onChange={(e) => setStatus(e.target.value as Project["status"])} className={`${field} w-full capitalize`}>{statuses.map((s) => <option key={s}>{s}</option>)}</select></label>
+          <select name="status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${field} w-full capitalize`}>{statuses.filter((s) => s !== "revision" || wasRevision).map((s) => <option key={s}>{s}</option>)}</select>
+          {wasRevision && <input type="hidden" name="was_revision" value="1" />}</label>
         <div><span className="mb-1 block text-xs text-mist">Shoot date</span>
           {changing ? (
             <input type="datetime-local" name="shoot_at" aria-label="Shoot date" defaultValue={toEasternLocal(p.shoot_at)} className={`${field} w-full`} />

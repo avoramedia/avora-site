@@ -276,7 +276,7 @@ test("booking address suggests matches while typing", async ({ page }) => {
 
 test("admin folds delivered projects by client, change requests stay up top", async ({ page }) => {
   await page.goto("/admin");
-  await expect(page.getByRole("heading", { name: /In revision · 1/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Revision · 1/ })).toBeVisible();
   const jody = page.getByRole("button", { name: /Jody Buck 3 delivered projects/ });
   await expect(jody).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("127 Cresston Rd")).toHaveCount(0);
@@ -297,6 +297,9 @@ test("a change request puts the project in Revision until Drew re-delivers", asy
   await page.goto("/admin");
   const row = page.locator("form", { hasText: "217 Steed Ln" });
   await expect(row.getByText("Revision", { exact: true })).toBeVisible();
+  await expect(row.getByLabel("Status")).toHaveValue("revision");
+  await expect(page.getByRole("tab", { name: /Revision/ })).toContainText("1");
+  await expect(page.getByRole("tab", { name: /Requests|New requests/ })).toHaveCount(0);
   await row.getByRole("button", { name: /Revision delivered/ }).click();
   await expect(row.getByText("Revision delivered (preview mode, nothing stored).")).toBeVisible();
 });

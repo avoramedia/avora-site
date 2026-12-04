@@ -30,7 +30,11 @@ async function requireAdmin() {
 export async function updateProject(id: string, _: unknown, form: FormData) {
   await requireAdmin();
   if (demoMode) return { ok: true, message: "Saved (preview mode, nothing stored)." };
-  const status = String(form.get("status")) as Status;
+  const picked = String(form.get("status"));
+  const wasRevision = form.get("was_revision") === "1";
+  // "revision" isn't stored: it means delivered with an open change request. Picking Delivered again closes it.
+  const status = (picked === "revision" ? "delivered" : picked) as Status;
+  const redeliver = wasRevision && picked === "delivered";
   if (!STATUSES.includes(status)) return { ok: false, message: "Bad status." };
   const shootLocal = String(form.get("shoot_at") ?? "");
   const folderRaw = String(form.get("drive") ?? "").trim();
@@ -48,7 +52,7 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   const patch: Record<string, unknown> = { status, drive_folder_id: folder };
   const shoot = shootLocal ? fromEasternLocal(shootLocal) : null;
   if (shoot) patch.shoot_at = shoot.toISOString();
-  if (status === "delivered" && before?.status !== "delivered") patch.delivered_at = new Date().toISOString();
+  if ((status === "delivered" && before?.status !== "delivered") || redeliver) patch.delivered_at = new Date().toISOString();
   const { error } = await db.from("projects").update(patch).eq("id", id);
   if (error) return { ok: false, message: "Save failed." };
 
@@ -66,12 +70,17 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
     else calendarFailed = true;
   }
   const justDelivered = status === "delivered" && before?.status !== "delivered";
+  if (client?.email && redeliver) {
+    await sendEmail(client.email, `Your revision is ready: ${before!.address}`,
+      `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your changes for <b>${esc(before!.address)}</b> are done.</p><p><a href="${env.siteUrl}/portal/projects/${id}">See the updated files</a></p><p>Avora Media</p>`);
+  }
   if (client?.email && justDelivered) {
     await sendEmail(client.email, `Your files are ready: ${before!.address}`,
       `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">View and download in your portal</a></p><p>Avora Media</p>`);
   }
   revalidatePath("/admin");
   if (calendarFailed) return { ok: false, message: `Saved, but the calendar event wasn't created. ${lastCalendarError}` };
+  if (redeliver) return { ok: true, message: client?.email ? "Revision delivered. Client emailed." : "Revision delivered." };
   return { ok: true, message: justDelivered ? (client?.email ? "Delivered. Client emailed." : "Delivered. No email on file, so nobody was emailed.") : "Saved." };
 }
 

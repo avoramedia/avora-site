@@ -11,20 +11,23 @@ type Lane = { key: string; title: string; status: string; list: Project[]; empty
 /** Pipeline: colour-coded counters that double as filters, then the projects in each lane. */
 export function Board({ projects }: { projects: Project[] }) {
   const lanes: Lane[] = [
-    { key: "new", title: "New requests", status: "requested", list: projects.filter((p) => p.status === "requested"), empty: "No new requests. Inbox zero." },
+    { key: "new", title: "Requests", status: "requested", list: projects.filter((p) => p.status === "requested"), empty: "" },
     { key: "up", title: "Upcoming shoots", status: "scheduled", list: projects.filter((p) => p.status === "scheduled"), empty: "Nothing on the calendar yet." },
     { key: "edit", title: "In editing", status: "editing", list: projects.filter((p) => p.status === "shot" || p.status === "editing"), empty: "Nothing in the edit bay." },
-    { key: "fix", title: "In revision", status: "revision", list: projects.filter(inRevision), empty: "" },
+    { key: "fix", title: "Revision", status: "revision", list: projects.filter(inRevision), empty: "No change requests. Clean slate." },
     { key: "done", title: "Delivered", status: "delivered", list: projects.filter((p) => p.status === "delivered" && !inRevision(p)).reverse(), empty: "Nothing delivered yet." },
   ];
+  const order = ["up", "edit", "fix", "done", "new"];
+  lanes.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   const [only, setOnly] = useState<string | null>(null);
-  const shown = (only ? lanes.filter((l) => l.key === only || (only === "done" && l.key === "fix")) : lanes).filter((l) => l.key !== "fix" || l.list.length);
+  // Requests (e.g. monthly-plan inquiries) only show up when there are some.
+  const shown = (only ? lanes.filter((l) => l.key === only) : lanes).filter((l) => l.key !== "new" || l.list.length);
   return (
     <>
       <div role="tablist" aria-label="Filter projects" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {lanes.filter((l) => l.key !== "fix").map((l) => {
+        {lanes.filter((l) => l.key !== "new").map((l) => {
           const t = tone[l.status];
-          const count = l.key === "done" ? projects.filter((p) => p.status === "delivered").length : l.list.length;
+          const count = l.list.length;
           const on = only === l.key;
           return (
             <motion.button key={l.key} role="tab" aria-selected={on} whileHover={{ y: -3 }} whileTap={{ scale: 0.97 }}

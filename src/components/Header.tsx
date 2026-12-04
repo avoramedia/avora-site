@@ -33,7 +33,7 @@ export function Header() {
         </nav>
         <div className="hidden items-center gap-3 md:flex">
           <Link href="/portal" className="rounded-full px-4 py-2 text-sm text-ivory/90 transition-colors hover:text-ivory">Client login</Link>
-          <Link href="/book" className="rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-ink transition-transform hover:-translate-y-0.5">Book a shoot</Link>
+          <Link href="/book" className="press shine rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-ink">Book a shoot</Link>
         </div>
         <button className="md:hidden p-2" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">
           <span className="block h-px w-6 bg-ivory" /><span className="mt-2 block h-px w-6 bg-ivory" />

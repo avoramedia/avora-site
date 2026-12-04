@@ -129,3 +129,12 @@ export const bookingMenu: BookCategory[] = [
 ];
 
 export const bookableNames = bookingMenu.flatMap((c) => c.options.map((o) => o.name));
+
+// Portfolio, all vertical 9:16 films (2160x3840). Replace Dropbox links with web-sized copies before launch.
+export const work = [
+  ...listings.map((l) => ({ title: l.address, subtitle: l.agent ? `Listed by ${l.agent}` : "", tag: "House tour", video: l.video })),
+  ...brandWork.map((b) => ({ title: b.title, subtitle: "", tag: b.kind, video: b.video })),
+];
+
+// Short descriptions shown under each bookable option.
+export const optionDetails: Record<string, string[]> = Object.fromEntries(packages.map((p) => [p.name, p.items.filter((i) => !i.startsWith("Everything in"))]));

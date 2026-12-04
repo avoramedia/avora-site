@@ -31,7 +31,10 @@ test("every internal link resolves", async ({ page, request }) => {
 test("home shows the real price sheet and brand", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1")).toContainText(/visuals that/i);
-  for (const p of ["$300", "$475", "$750", "$2,100"]) await expect(page.getByText(p, { exact: true }).first()).toBeVisible();
+  const panel = page.getByRole("tabpanel");
+  for (const p of ["$300", "$475"]) await expect(panel.getByText(p, { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: /Monthly Content/ }).click();
+  for (const p of ["$750/mo", "$2,100/mo"]) await expect(panel.getByText(p, { exact: true })).toBeVisible();
   await expect(page.getByText(/DRAFT/)).toHaveCount(0);
 });
 
@@ -118,4 +121,27 @@ test("admin can open and save a project (preview mode)", async ({ page }) => {
   await row.getByLabel("Drive folder link").fill("not a link");
   await row.getByRole("button", { name: "Save" }).click();
   await expect(row.getByRole("status")).toBeVisible();
+});
+
+test("services: each option books straight into the right choice", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("tab", { name: /Social Reels/ }).click();
+  await page.getByRole("tabpanel").locator("li", { hasText: "5 Reel Bundle" }).getByRole("link", { name: "Book" }).click();
+  await expect(page).toHaveURL(/\/book/);
+  await expect(page.getByRole("radio", { name: /Social Reels/ })).toBeChecked();
+  await expect(page.getByLabel("Option", { exact: true })).toHaveValue("5 Reel Bundle (drone included)");
+});
+
+test("work films are vertical and open a full-screen player", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByRole("button", { name: /Play 217 Steed Ln/ });
+  const box = await card.locator("div").first().boundingBox();
+  expect(box!.height / box!.width).toBeGreaterThan(1.7);
+  await card.click();
+  const dialog = page.getByRole("dialog", { name: "217 Steed Ln" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("dialog", { name: "5944 Tomahawk St" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

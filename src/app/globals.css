@@ -43,3 +43,35 @@ body { background: var(--color-ink); color: var(--color-ivory); }
   -webkit-background-clip: text; background-clip: text; color: transparent;
   padding-right: 0.04em;
 }
+
+/* Lenis */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+/* Richer reveal: rise, unblur */
+.reveal { filter: blur(8px); transition: opacity 1s cubic-bezier(.2,.7,.2,1), transform 1s cubic-bezier(.2,.7,.2,1), filter 1s cubic-bezier(.2,.7,.2,1); transform: translateY(40px); }
+.reveal.in { filter: none; }
+
+/* Tactile buttons and links: lift on hover, press on click, a chrome sweep across primary buttons */
+a, button, summary, label { -webkit-tap-highlight-color: transparent; }
+.press { transition: transform .35s cubic-bezier(.2,.7,.2,1), background-color .3s, border-color .3s, color .3s, box-shadow .35s; }
+.press:hover { transform: translateY(-2px); }
+.press:active { transform: translateY(0) scale(.96); transition-duration: .1s; }
+.shine { position: relative; overflow: hidden; isolation: isolate; }
+.shine::after { content: ""; position: absolute; inset: -2px; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(160,165,175,.55) 50%, transparent 70%); transform: translateX(-120%); transition: transform .9s cubic-bezier(.2,.7,.2,1); }
+.shine:hover::after { transform: translateX(120%); }
+.shine:hover { box-shadow: 0 10px 40px -10px rgba(255,255,255,.35); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { filter: none; }
+  .press, .press:hover, .press:active { transform: none; }
+}
+
+/* FAQ answers glide open */
+.faq-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s cubic-bezier(.2,.7,.2,1); }
+.faq-body > * { overflow: hidden; }
+.faq[open] .faq-body { grid-template-rows: 1fr; }
+@supports (interpolate-size: allow-keywords) { :root { interpolate-size: allow-keywords; } }
+details.faq::details-content { transition: content-visibility .5s allow-discrete, height .5s cubic-bezier(.2,.7,.2,1); height: 0; overflow: clip; }
+details.faq[open]::details-content { height: auto; }

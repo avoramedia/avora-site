@@ -106,7 +106,7 @@ export function BookingForm({ menu, days, initialType, initialOption, sizes }: {
 
       <div className="flex flex-col gap-4 border-t border-line pt-8 md:flex-row md:items-center md:justify-between">
         <p className="text-sm text-mist">{chosen ? `${chosen.name} · ${chosen.price}` : "Choose what you'd like to book."}</p>
-        <button disabled={pending || !ready} className="rounded-full bg-ivory px-10 py-4 text-sm font-medium text-ink transition-opacity disabled:opacity-40">
+        <button disabled={pending || !ready} className="press shine rounded-full bg-ivory px-10 py-4 text-sm font-medium text-ink disabled:pointer-events-none disabled:opacity-40">
           {pending ? "Booking…" : !cat ? "Choose a type to continue" : !ready ? "Pick a time to continue" : cat.needsShoot ? "Confirm booking" : "Send request"}
         </button>
       </div>

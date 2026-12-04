@@ -172,3 +172,12 @@ test("admin can sign in with a password from the login page", async ({ page }) =
   await page.getByRole("button", { name: "Save password" }).click();
   await expect(page.getByLabel("New password")).toBeVisible();
 });
+
+test("admin sees the client's change requests on a project, not the request form", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page.getByRole("link", { name: "1 change request" })).toBeVisible();
+  await page.goto("/portal/projects/demo-1");
+  await expect(page.getByRole("heading", { name: /Change requests · 1/ })).toBeVisible();
+  await expect(page.getByText("At 0:42, swap the kitchen shot")).toBeVisible();
+  await expect(page.getByText("Need a change?")).toHaveCount(0);
+});

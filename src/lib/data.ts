@@ -11,7 +11,7 @@ export type Client = { id: string; email: string; name: string; phone: string | 
 export type Project = {
   id: string; client_id: string; address: string; sqft: number | null; package: string; add_ons: string[];
   status: Status; shoot_at: string | null; access_notes: string | null; drive_folder_id: string | null;
-  delivered_at: string | null; created_at: string; calendar_event_id?: string | null; clients?: Client;
+  delivered_at: string | null; created_at: string; calendar_event_id?: string | null; clients?: Client; revision_requests?: { id: string }[];
 };
 export type Viewer = { email: string; name: string; isAdmin: boolean; client: Client | null };
 
@@ -75,9 +75,19 @@ export async function fileBelongsTo(fileId: string, p: Project): Promise<DriveFi
 }
 
 // ---------- Admin ----------
+export type Revision = { id: string; body: string; created_at: string };
+
+/** Change requests on a project, newest first. Admins see any project's; clients only their own (row level security). */
+export async function revisionsFor(projectId: string, asAdmin: boolean): Promise<Revision[]> {
+  if (demoMode) return projectId === "demo-1" ? [{ id: "r1", body: "At 0:42, swap the kitchen shot for the wider angle.", created_at: iso(-5) }] : [];
+  const db = asAdmin ? supabaseAdmin() : await supabaseUser();
+  const { data } = await db.from("revision_requests").select("id, body, created_at").eq("project_id", projectId).order("created_at", { ascending: false });
+  return (data as Revision[]) ?? [];
+}
+
 export async function allProjects(): Promise<Project[]> {
-  if (demoMode) return demoProjects.map((p) => ({ ...p, clients: demoClient }));
-  const { data } = await supabaseAdmin().from("projects").select("*, clients(*)").order("shoot_at", { ascending: true, nullsFirst: true });
+  if (demoMode) return demoProjects.map((p) => ({ ...p, clients: demoClient, revision_requests: p.id === "demo-1" ? [{ id: "r1" }] : [] }));
+  const { data } = await supabaseAdmin().from("projects").select("*, clients(*), revision_requests(id)").order("shoot_at", { ascending: true, nullsFirst: true });
   return (data as Project[]) ?? [];
 }
 

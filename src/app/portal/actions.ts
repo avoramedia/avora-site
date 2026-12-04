@@ -1,5 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { esc, sendEmail } from "@/lib/email";
 import { demoMode, env } from "@/lib/config";
 import { supabaseUser } from "@/lib/supabase/server";
 import { getViewer, myProject } from "@/lib/data";
@@ -51,5 +53,8 @@ export async function requestRevision(projectId: string, _: unknown, form: FormD
   if (!p) return { ok: false, message: "Project not found." };
   const sb = await supabaseUser();
   const { error } = await sb.from("revision_requests").insert({ project_id: p.id, body });
-  return error ? { ok: false, message: "Couldn't send. Try again." } : { ok: true, message: "Sent. Drew will follow up shortly." };
+  if (error) return { ok: false, message: "Couldn't send. Try again." };
+  await sendEmail(env.notifyEmail, `Change request: ${p.address}`, `<p>${esc(body).replace(/\n/g, "<br>")}</p><p><a href="${env.siteUrl}/portal/projects/${p.id}">Open the project</a></p>`);
+  revalidatePath(`/portal/projects/${p.id}`);
+  return { ok: true, message: "Sent. Drew will follow up shortly." };
 }

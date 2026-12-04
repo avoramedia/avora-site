@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getViewer, projectForViewer, projectFiles } from "@/lib/data";
+import { getViewer, projectForViewer, projectFiles, revisionsFor, type Revision } from "@/lib/data";
 import { demoMode } from "@/lib/config";
 import { StatusTrack, fmtDate } from "@/components/portal/Status";
 import { Gallery, type GalleryGroup } from "@/components/portal/Gallery";
@@ -11,9 +11,11 @@ import { listings } from "@/content/site";
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  if (!(await getViewer())) redirect("/portal/login");
+  const viewer = await getViewer();
+  if (!viewer) redirect("/portal/login");
   const p = await projectForViewer(id); // clients see their own; admins see any
   if (!p) notFound();
+  const revisions = await revisionsFor(p.id, viewer.isAdmin);
 
   let groups: GalleryGroup[] = [];
   let filesError = false;
@@ -54,13 +56,32 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         )}
       </section>
 
-      {p.status === "delivered" && (
+      {viewer.isAdmin ? (
+        <section className="mt-20 max-w-2xl">
+          <h2 className="text-xl">Change requests{revisions.length ? ` · ${revisions.length}` : ""}</h2>
+          {revisions.length ? <RevisionList items={revisions} /> : <p className="mt-2 text-mist">No change requests from the client yet.</p>}
+        </section>
+      ) : p.status === "delivered" && (
         <section className="mt-20 max-w-2xl">
           <h2 className="text-xl">Need a change?</h2>
           <p className="mt-2 text-mist">Each film includes one round of revisions. Tell us what to adjust, with timestamps if you can.</p>
           <RevisionForm projectId={p.id} />
+          {revisions.length > 0 && <><h3 className="mt-10 text-sm text-mist">Your requests</h3><RevisionList items={revisions} /></>}
         </section>
       )}
     </main>
+  );
+}
+
+function RevisionList({ items }: { items: Revision[] }) {
+  return (
+    <ul className="mt-4 space-y-3">
+      {items.map((r) => (
+        <li key={r.id} className="rounded-2xl border border-line bg-coal p-5">
+          <p className="text-xs text-mist">{new Date(r.created_at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })}</p>
+          <p className="mt-2 whitespace-pre-wrap">{r.body}</p>
+        </li>
+      ))}
+    </ul>
   );
 }

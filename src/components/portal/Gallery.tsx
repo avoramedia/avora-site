@@ -125,7 +125,7 @@ export function Gallery({ groups, title }: { groups: GalleryGroup[]; title: stri
               <button onClick={() => setOpen(null)} className="rounded-full border border-line px-4 py-2 hover:border-ivory">Close</button>
             </div>
           </div>
-          <div className="relative flex flex-1 items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+          <div className="relative flex min-h-0 flex-1 items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
             <button onClick={() => setOpen((open - 1 + photos.length) % photos.length)} className="absolute left-2 z-10 rounded-full bg-ink/60 px-4 py-3 md:left-6" aria-label="Previous">←</button>
             {photos[open].src ? (
               // eslint-disable-next-line @next/next/no-img-element

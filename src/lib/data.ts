@@ -1,0 +1,97 @@
+import "server-only";
+import { demoMode, env } from "@/lib/config";
+import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
+import { getFile, listFolder, type DriveFile } from "@/lib/drive";
+import { listings } from "@/content/site";
+
+export type Status = "requested" | "scheduled" | "shot" | "editing" | "delivered" | "cancelled";
+export type Client = { id: string; email: string; name: string; phone: string | null; brokerage: string | null };
+export type Project = {
+  id: string; client_id: string; address: string; sqft: number | null; package: string; add_ons: string[];
+  status: Status; shoot_at: string | null; access_notes: string | null; drive_folder_id: string | null;
+  delivered_at: string | null; created_at: string; clients?: Client;
+};
+export type Viewer = { email: string; name: string; isAdmin: boolean; client: Client | null };
+
+// ---------- Demo data (used only when Supabase is not configured) ----------
+const demoClient: Client = { id: "demo-client", email: "agent@example.com", name: "Sample Agent", phone: null, brokerage: "Sample Realty" };
+const iso = (d: number, h = 10) => { const t = new Date(); t.setDate(t.getDate() + d); t.setUTCHours(h + 5, 0, 0, 0); return t.toISOString(); };
+const demoProjects: Project[] = [
+  { id: "demo-1", client_id: "demo-client", address: listings[0].address, sqft: 2800, package: "Walkthrough + Agent + Drone", add_ons: [], status: "delivered", shoot_at: iso(-9), access_notes: null, drive_folder_id: null, delivered_at: iso(-6), created_at: iso(-14) },
+  { id: "demo-2", client_id: "demo-client", address: listings[1].address, sqft: 3400, package: "Walkthrough + Drone", add_ons: [], status: "editing", shoot_at: iso(-2), access_notes: null, drive_folder_id: null, delivered_at: null, created_at: iso(-7) },
+  { id: "demo-3", client_id: "demo-client", address: "14 Harbor View Ct", sqft: 1900, package: "Signature Reel", add_ons: [], status: "scheduled", shoot_at: iso(3, 11), access_notes: "Lockbox on side door", drive_folder_id: null, delivered_at: null, created_at: iso(-1) },
+];
+const demoFiles: { folder: string; files: DriveFile[] }[] = [
+  { folder: "Video", files: [
+    { id: "v1", name: "217 Steed Ln - Listing Film 16x9.mp4", mimeType: "video/mp4", size: "812000000" },
+    { id: "v2", name: "217 Steed Ln - Reel 9x16.mp4", mimeType: "video/mp4", size: "164000000" },
+  ] },
+  { folder: "Photos", files: Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, name: `217-Steed-Ln-${String(i + 1).padStart(2, "0")}.jpg`, mimeType: "image/jpeg", size: String(4_200_000 + i * 90_000) })) },
+];
+
+// ---------- Viewer ----------
+export async function getViewer(): Promise<Viewer | null> {
+  if (demoMode) return { email: demoClient.email, name: demoClient.name, isAdmin: true, client: demoClient };
+  const sb = await supabaseUser();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user?.email) return null;
+  const { data: client } = await sb.from("clients").select("*").eq("user_id", user.id).maybeSingle();
+  return { email: user.email, name: client?.name ?? user.email, isAdmin: env.adminEmails.includes(user.email.toLowerCase()), client: client ?? null };
+}
+
+// ---------- Client side ----------
+export async function myProjects(): Promise<Project[]> {
+  if (demoMode) return demoProjects;
+  const sb = await supabaseUser();
+  const { data } = await sb.from("projects").select("*").order("created_at", { ascending: false });
+  return (data as Project[]) ?? [];
+}
+
+export async function myProject(id: string): Promise<Project | null> {
+  if (demoMode) return demoProjects.find((p) => p.id === id) ?? null;
+  const sb = await supabaseUser();
+  const { data } = await sb.from("projects").select("*").eq("id", id).maybeSingle();
+  return (data as Project) ?? null;
+}
+
+export async function projectFiles(p: Project) {
+  if (demoMode || !p.drive_folder_id) return demoMode && p.status === "delivered" ? demoFiles : [];
+  return listFolder(p.drive_folder_id);
+}
+
+/** True if the Drive file sits in the project's folder or one of its direct subfolders. */
+export async function fileBelongsTo(fileId: string, p: Project): Promise<DriveFile | null> {
+  if (!p.drive_folder_id) return null;
+  const f = await getFile(fileId);
+  const parents = f.parents ?? [];
+  if (parents.includes(p.drive_folder_id)) return f;
+  for (const parent of parents) {
+    const pf = await getFile(parent);
+    if ((pf.parents ?? []).includes(p.drive_folder_id)) return f;
+  }
+  return null;
+}
+
+// ---------- Admin ----------
+export async function allProjects(): Promise<Project[]> {
+  if (demoMode) return demoProjects.map((p) => ({ ...p, clients: demoClient }));
+  const { data } = await supabaseAdmin().from("projects").select("*, clients(*)").order("shoot_at", { ascending: true, nullsFirst: true });
+  return (data as Project[]) ?? [];
+}
+
+export async function busySlots(from: Date, to: Date): Promise<string[]> {
+  if (demoMode) return demoProjects.filter((p) => p.shoot_at).map((p) => p.shoot_at!);
+  const { data } = await supabaseAdmin().from("projects").select("shoot_at").gte("shoot_at", from.toISOString()).lte("shoot_at", to.toISOString()).neq("status", "cancelled");
+  return (data ?? []).map((r: { shoot_at: string }) => r.shoot_at);
+}
+
+/** Project the current viewer may access: their own, or any project for admins. */
+export async function projectForViewer(id: string): Promise<Project | null> {
+  const viewer = await getViewer();
+  if (!viewer) return null;
+  if (viewer.isAdmin && !demoMode) {
+    const { data } = await supabaseAdmin().from("projects").select("*").eq("id", id).maybeSingle();
+    return (data as Project) ?? null;
+  }
+  return myProject(id);
+}

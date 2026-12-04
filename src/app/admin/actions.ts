@@ -1,0 +1,67 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { demoMode, env } from "@/lib/config";
+import { getViewer, type Status } from "@/lib/data";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { folderIdFrom, listFolder } from "@/lib/drive";
+import { esc, sendEmail } from "@/lib/email";
+import { fromEasternLocal } from "@/lib/slots";
+
+const STATUSES: Status[] = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
+
+async function requireAdmin() {
+  const v = await getViewer();
+  if (!v?.isAdmin) throw new Error("Not allowed");
+}
+
+export async function updateProject(id: string, _: unknown, form: FormData) {
+  await requireAdmin();
+  if (demoMode) return { ok: true, message: "Saved (preview mode, nothing stored)." };
+  const status = String(form.get("status")) as Status;
+  if (!STATUSES.includes(status)) return { ok: false, message: "Bad status." };
+  const shootLocal = String(form.get("shoot_at") ?? "");
+  const folderRaw = String(form.get("drive") ?? "").trim();
+  const folder = folderRaw ? folderIdFrom(folderRaw) : null;
+  if (folderRaw && !folder) return { ok: false, message: "That doesn't look like a Drive folder link." };
+
+  if (folder) {
+    try { await listFolder(folder); } catch {
+      return { ok: false, message: "Can't open that folder. Make sure it's inside the shared Avora Deliveries folder." };
+    }
+  }
+
+  const db = supabaseAdmin();
+  const { data: before } = await db.from("projects").select("status, address, clients(email, name)").eq("id", id).single();
+  const patch: Record<string, unknown> = { status, drive_folder_id: folder };
+  const shoot = shootLocal ? fromEasternLocal(shootLocal) : null;
+  if (shoot) patch.shoot_at = shoot.toISOString();
+  if (status === "delivered" && before?.status !== "delivered") patch.delivered_at = new Date().toISOString();
+  const { error } = await db.from("projects").update(patch).eq("id", id);
+  if (error) return { ok: false, message: "Save failed." };
+
+  const client = (before?.clients as unknown as { email: string; name: string } | null) ?? null;
+  if (client && status === "delivered" && before?.status !== "delivered") {
+    await sendEmail(client.email, `Your files are ready: ${before!.address}`,
+      `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">View and download in your portal</a></p><p>Avora Media</p>`);
+  }
+  revalidatePath("/admin");
+  return { ok: true, message: status === "delivered" && before?.status !== "delivered" ? "Delivered. Client emailed." : "Saved." };
+}
+
+export async function addProject(_: unknown, form: FormData) {
+  await requireAdmin();
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const name = String(form.get("name") ?? "").trim();
+  const address = String(form.get("address") ?? "").trim();
+  const pkg = String(form.get("package") ?? "").trim() || "Custom";
+  if (!email || !name || !address) return { ok: false, message: "Name, email and address are required." };
+  if (demoMode) return { ok: true, message: "Added (preview mode, nothing stored)." };
+  const db = supabaseAdmin();
+  let { data: c } = await db.from("clients").select("id").eq("email", email).maybeSingle();
+  if (!c) ({ data: c } = await db.from("clients").insert({ email, name }).select("id").single());
+  if (!c) return { ok: false, message: "Couldn't create client." };
+  const { error } = await db.from("projects").insert({ client_id: c.id, address, package: pkg, status: "scheduled" });
+  if (error) return { ok: false, message: "Couldn't add project." };
+  revalidatePath("/admin");
+  return { ok: true, message: "Project added. The client can sign in with their email." };
+}

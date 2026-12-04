@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { bookingMenu, monthlyPlans, packages, singleVideos, largeHomeFee } from "@/content/site";
+
+// Guards the price sheet Drew sent on 2026-12-04 so a typo can't ship.
+describe("price sheet", () => {
+  it("house tours", () => {
+    expect(Object.fromEntries(packages.map((p) => [p.name, p.price]))).toEqual({
+      "Walkthrough": "$300", "Walkthrough + Drone": "$400", "Walkthrough + Agent": "$400", "Walkthrough + Agent + Drone": "$475",
+    });
+    expect(largeHomeFee.price).toBe("+$75");
+  });
+  it("single videos and plans", () => {
+    expect(singleVideos.map((v) => v.price)).toEqual(["$325", "$850", "$1,350", "$250", "$100"]);
+    expect(monthlyPlans.map((p) => p.price)).toEqual(["$750", "$1,350", "$2,100"]);
+  });
+  it("booking menu offers every content type, with house tours under Real Estate", () => {
+    expect(bookingMenu.map((c) => c.title)).toEqual(["Real Estate", "Social Reels", "Monthly Content", "Business Video", "Editing Only"]);
+    expect(bookingMenu[0].options.map((o) => o.price)).toEqual(["$300", "$400", "$400", "$475"]);
+  });
+  it("no placeholder prices left", () => {
+    const all = JSON.stringify({ packages, singleVideos, monthlyPlans, bookingMenu });
+    expect(all).not.toMatch(/DRAFT/);
+  });
+});

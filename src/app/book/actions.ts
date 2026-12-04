@@ -1,0 +1,55 @@
+"use server";
+import { demoMode, env } from "@/lib/config";
+import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
+import { busySlots } from "@/lib/data";
+import { esc, sendEmail } from "@/lib/email";
+import { booking, bookingMenu } from "@/content/site";
+
+export type BookState = { ok: boolean; message: string } | null;
+
+const sqftFor: Record<string, number> = { "Under 4,000 sq ft": 3999, "Over 4,000 sq ft (+$75)": 4001 };
+
+export async function createBooking(_: BookState, form: FormData): Promise<BookState> {
+  const get = (k: string) => String(form.get(k) ?? "").trim();
+  const name = get("name"), email = get("email").toLowerCase(), phone = get("phone"), brokerage = get("brokerage");
+  const address = get("address"), size = get("size"), pkg = get("package"), slot = get("slot"), notes = get("notes");
+  const addOns = form.getAll("addons").map(String).filter((a) => booking.addOns.includes(a));
+
+  const category = bookingMenu.find((c) => c.options.some((o) => o.name === pkg));
+  if (!category) return { ok: false, message: "Choose what you'd like to book." };
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, message: "Add your name and a valid email." };
+  if (category.needsShoot && address.length < 5) return { ok: false, message: category.askSize ? "Add the property address." : "Add where we're shooting." };
+  let when: Date | null = null;
+  if (category.needsShoot) {
+    when = new Date(slot);
+    if (isNaN(when.getTime()) || when.getTime() < Date.now() + booking.minNoticeHours * 3600_000) return { ok: false, message: "Pick an open time." };
+  }
+
+  if (demoMode) return { ok: true, message: `Preview mode: this would book ${pkg}${address ? ` at ${address}` : ""}.` };
+
+  if (when) {
+    const busy = await busySlots(new Date(when.getTime() - 60_000), new Date(when.getTime() + 60_000));
+    if (busy.length) return { ok: false, message: "That time was just taken. Pick another." };
+  }
+
+  const db = supabaseAdmin();
+  const { data: existing } = await db.from("clients").select("id").eq("email", email).maybeSingle();
+  let clientId = existing?.id as string | undefined;
+  if (!clientId) {
+    const { data, error } = await db.from("clients").insert({ email, name, phone: phone || null, brokerage: brokerage || null }).select("id").single();
+    if (error) return { ok: false, message: "Something went wrong. Email drew@avoramedia.co and we'll book you in." };
+    clientId = data.id;
+  }
+  const { error } = await db.from("projects").insert({
+    client_id: clientId, address: address || `${category.title}: ${name}`, sqft: category.askSize ? sqftFor[size] ?? null : null,
+    package: pkg, add_ons: addOns, status: "requested", shoot_at: when ? when.toISOString() : null, access_notes: notes || null,
+  });
+  if (error) return { ok: false, message: "Something went wrong. Email drew@avoramedia.co and we'll book you in." };
+
+  const whenText = when ? new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeStyle: "short", timeZone: "America/New_York" }).format(when) : "no shoot (editing only)";
+  await sendEmail(env.notifyEmail, `New booking: ${address}`, `<p><b>${esc(name)}</b> (${esc(email)}${phone ? `, ${esc(phone)}` : ""}) booked <b>${esc(pkg)}</b>${addOns.length ? ` + ${esc(addOns.join(", "))}` : ""}.</p><p>${esc(address || "No location")}${category.askSize ? ` · ${esc(size)}` : ""}<br>${esc(whenText)}</p>${notes ? `<p>Notes: ${esc(notes)}</p>` : ""}<p><a href="${env.siteUrl}/admin">Open admin</a></p>`);
+  // Portal access: a sign-in link to the client's email (creates their login on first use).
+  await (await supabaseUser()).auth.signInWithOtp({ email, options: { emailRedirectTo: `${env.siteUrl}/auth/callback`, shouldCreateUser: true } });
+
+  return { ok: true, message: when ? `You're booked for ${whenText}. We've emailed you a link to your client portal, where you'll track this project and download your files.` : "You're all set. We'll email you an upload link for your footage, plus a link to your client portal." };
+}

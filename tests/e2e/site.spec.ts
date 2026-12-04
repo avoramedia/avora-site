@@ -1,0 +1,121 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const pages = ["/", "/pricing", "/book", "/portal", "/portal/login", "/portal/projects/demo-1", "/admin"];
+
+async function noSideScroll(page: Page) {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(over, "page scrolls sideways").toBeLessThanOrEqual(1);
+}
+
+for (const path of pages) {
+  test(`${path} loads cleanly`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const res = await page.goto(path);
+    expect(res?.status()).toBe(200);
+    await expect(page.locator("h1")).toBeVisible();
+    await noSideScroll(page);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("every internal link resolves", async ({ page, request }) => {
+  const seen = new Set<string>();
+  for (const path of pages) {
+    await page.goto(path);
+    for (const href of await page.$$eval("a[href^='/']", (as) => as.map((a) => a.getAttribute("href")!))) seen.add(href.split("#")[0] || "/");
+  }
+  for (const href of seen) expect((await request.get(href)).status(), href).toBe(200);
+});
+
+test("home shows the real price sheet and brand", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("h1")).toContainText(/visuals that/i);
+  for (const p of ["$300", "$475", "$750", "$2,100"]) await expect(page.getByText(p, { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/DRAFT/)).toHaveCount(0);
+});
+
+test("Book buttons carry the package into the booking form", async ({ page }) => {
+  await page.goto("/pricing");
+  await page.locator("a[href*='walkthrough%20%2B%20drone'], a[href*='walkthrough + drone']").first().click();
+  await expect(page).toHaveURL(/\/book/);
+  await expect(page.getByRole("radio", { name: /Real Estate/ })).toBeChecked();
+  await expect(page.getByLabel("House tour", { exact: true })).toHaveValue("Walkthrough + Drone");
+});
+
+test("a client can book a shoot end to end (preview mode)", async ({ page }) => {
+  await page.goto("/book");
+  const submit = page.getByRole("button", { name: /choose a type|pick a time|confirm booking/i });
+  await expect(submit).toBeDisabled();
+  await page.getByText("Real Estate", { exact: true }).click();
+  await page.getByLabel("House tour", { exact: true }).selectOption("Walkthrough + Agent + Drone");
+  await expect(page.locator("p", { hasText: /^\$475$/ })).toBeVisible();
+  await page.locator("button:not([disabled])", { hasText: /^\d{1,2}:\d{2} [AP]M$/ }).first().click();
+  await page.getByLabel("Property address").fill("123 Test Ln, Bel Air, MD");
+  await page.getByLabel("Your name").fill("Test Agent");
+  await page.getByLabel("Email").fill("test@example.com");
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(page.getByRole("heading", { name: /booked/i })).toBeVisible();
+});
+
+test("every content type can be chosen, each with its own options", async ({ page }) => {
+  await page.goto("/book");
+  for (const [type, label, option] of [["Social Reels", "Option", "5 Reel Bundle (drone included)"], ["Monthly Content", "Plan", /Growth plan/], ["Business Video", "Option", "Try-it Video"]] as const) {
+    await page.getByText(type, { exact: true }).click();
+    const sel = page.getByLabel(label, { exact: true });
+    await expect(sel).toBeVisible();
+    if (typeof option === "string") await sel.selectOption(option);
+    else await sel.selectOption({ label: (await sel.locator("option").allTextContents()).find((t) => option.test(t))! });
+  }
+});
+
+test("editing only needs no shoot time", async ({ page }) => {
+  await page.goto("/book?type=editing");
+  await expect(page.getByText("Date and time")).toHaveCount(0);
+  await page.getByLabel("Your name").fill("Test Agent");
+  await page.getByLabel("Email").fill("test@example.com");
+  await page.getByRole("button", { name: /send request/i }).click();
+  await expect(page.getByRole("heading", { name: /booked/i })).toBeVisible();
+});
+
+test("booking rejects a bad email", async ({ page }) => {
+  await page.goto("/book?type=real-estate");
+  await page.locator("button:not([disabled])", { hasText: /^\d{1,2}:\d{2} [AP]M$/ }).first().click();
+  await page.getByLabel("Property address").fill("123 Test Ln");
+  await page.getByLabel("Your name").fill("Test");
+  await page.getByLabel("Email").evaluate((el: HTMLInputElement) => { el.type = "text"; el.value = "not-an-email"; });
+  await page.getByRole("button", { name: /confirm booking/i }).click();
+  await expect(page.locator("p[role=alert]")).toContainText(/valid email/i);
+});
+
+test("portal gallery: lightbox opens, steps and closes", async ({ page }) => {
+  await page.goto("/portal/projects/demo-1");
+  await expect(page.getByText(/Photos · 12/)).toBeVisible();
+  await page.getByRole("button", { name: /Open .*01\.jpg/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("1 / 12");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog).toContainText("2 / 12");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("portal dashboard groups projects by status", async ({ page }) => {
+  await page.goto("/portal");
+  await expect(page.getByText("In progress")).toBeVisible();
+  await expect(page.getByRole("link", { name: /217 Steed Ln/ })).toBeVisible();
+});
+
+test("file download route refuses unknown projects", async ({ request }) => {
+  expect((await request.get("/api/files/not-a-project/abc")).status()).toBe(404);
+  expect((await request.get("/api/thumb/not-a-project/abc")).status()).toBe(404);
+});
+
+test("admin can open and save a project (preview mode)", async ({ page }) => {
+  await page.goto("/admin");
+  const row = page.locator("form", { hasText: "14 Harbor View Ct" });
+  await row.getByLabel("Drive folder link").fill("not a link");
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(row.getByRole("status")).toBeVisible();
+});

@@ -1,0 +1,60 @@
+-- Avora client portal schema. Run once in the Supabase SQL editor.
+
+create type project_status as enum ('requested', 'scheduled', 'shot', 'editing', 'delivered', 'cancelled');
+
+create table public.clients (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid unique references auth.users(id) on delete set null,
+  email text not null unique,
+  name text not null,
+  phone text,
+  brokerage text,
+  created_at timestamptz not null default now()
+);
+
+create table public.projects (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  address text not null,
+  sqft int,
+  package text not null,
+  add_ons text[] not null default '{}',
+  status project_status not null default 'requested',
+  shoot_at timestamptz,
+  access_notes text,
+  drive_folder_id text,           -- Google Drive folder holding this listing's finals
+  delivered_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index on public.projects (client_id);
+create index on public.projects (shoot_at);
+
+create table public.revision_requests (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects(id) on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+-- When a client signs in for the first time, link their auth user to the client row with the same email.
+create or replace function public.link_client_on_signup() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.clients set user_id = new.id where lower(email) = lower(new.email) and user_id is null;
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute function public.link_client_on_signup();
+
+-- Row level security: clients only ever see their own rows. Admin work uses the service role key on the server.
+alter table public.clients enable row level security;
+alter table public.projects enable row level security;
+alter table public.revision_requests enable row level security;
+
+create policy "own client row" on public.clients for select using (user_id = auth.uid());
+create policy "own projects" on public.projects for select
+  using (client_id in (select id from public.clients where user_id = auth.uid()));
+create policy "own revisions read" on public.revision_requests for select
+  using (project_id in (select p.id from public.projects p join public.clients c on c.id = p.client_id where c.user_id = auth.uid()));
+create policy "own revisions write" on public.revision_requests for insert
+  with check (project_id in (select p.id from public.projects p join public.clients c on c.id = p.client_id where c.user_id = auth.uid()));

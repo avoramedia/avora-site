@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 // Address suggestions while typing, from Photon (free OpenStreetMap search), biased toward Maryland.
 // Proxied here so results are cached and the browser never talks to a third party directly.
 type Feature = { geometry: { coordinates: [number, number] }; properties: { housenumber?: string; street?: string; name?: string; city?: string; town?: string; village?: string; county?: string; state?: string; postcode?: string; countrycode?: string; osm_key?: string; type?: string } };
-export type Suggestion = { label: string; lat: number; lon: number };
+export type Suggestion = { label: string; lat?: number; lon?: number };
 
 const cache = new Map<string, { at: number; list: Suggestion[] }>();
 
@@ -13,6 +13,11 @@ export async function GET(req: NextRequest) {
   const key = q.toLowerCase();
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 3600_000) return Response.json(hit.list);
+  const googleKey = process.env.GOOGLE_PLACES_KEY?.trim();
+  if (googleKey) {
+    const list = await google(q, googleKey);
+    if (list.length) { cache.set(key, { at: Date.now(), list }); return Response.json(list); }
+  }
   try {
     const u = new URL("https://photon.komoot.io/api/");
     u.search = new URLSearchParams({ q, limit: "6", lang: "en", lat: "39.3", lon: "-76.6", bbox: "-80.6,37.8,-74.9,40.8" }).toString();
@@ -40,5 +45,28 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     console.error("[address] photon", e);
     return Response.json([]);
+  }
+}
+
+/**
+ * Google Places Autocomplete (New), used when GOOGLE_PLACES_KEY is set: much better house-number coverage than
+ * OpenStreetMap. Free up to Google's monthly Autocomplete allowance. Gives labels only; the booking geocodes the address.
+ */
+async function google(q: string, apiKey: string): Promise<Suggestion[]> {
+  try {
+    const r = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+      method: "POST", signal: AbortSignal.timeout(4000),
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        input: q, includedRegionCodes: ["us"], includedPrimaryTypes: ["street_address", "premise", "subpremise", "route"],
+        locationBias: { circle: { center: { latitude: 39.3, longitude: -76.6 }, radius: 50000 } },
+      }),
+    });
+    if (!r.ok) { console.error("[address] google", r.status, await r.text().catch(() => "")); return []; }
+    const j = (await r.json()) as { suggestions?: { placePrediction?: { text?: { text?: string } } }[] };
+    return (j.suggestions ?? []).map((x) => x.placePrediction?.text?.text?.replace(/, USA$/, "")).filter((t): t is string => !!t).slice(0, 6).map((label) => ({ label }));
+  } catch (e) {
+    console.error("[address] google", e);
+    return [];
   }
 }

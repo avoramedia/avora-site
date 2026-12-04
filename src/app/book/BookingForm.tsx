@@ -95,7 +95,7 @@ export function BookingForm({ menu, initialType, initialOption, sizes }: { menu:
         <fieldset className="grid min-w-0 gap-4 md:grid-cols-3">
           <legend className="mb-4 text-lg">2. {cat.askSize ? "Where's the property?" : "Where are we shooting?"}</legend>
           <div className={cat.askSize ? "md:col-span-2" : "md:col-span-3"}>
-            <AddressInput label={cat.askSize ? "Property address" : "Business address"} value={address} onChange={setAddress} onPick={(s) => setCoords(s ? { lat: s.lat, lon: s.lon } : null)} />
+            <AddressInput label={cat.askSize ? "Property address" : "Business address"} value={address} onChange={setAddress} onPick={(s) => setCoords(s?.lat != null && s.lon != null ? { lat: s.lat, lon: s.lon } : null)} />
             {coords && <><input type="hidden" name="lat" value={coords.lat} /><input type="hidden" name="lon" value={coords.lon} /></>}
           </div>
           {cat.askSize && (

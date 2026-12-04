@@ -8,6 +8,7 @@ import { esc, sendEmail } from "@/lib/email";
 import { fromEasternLocal, shootMinutes } from "@/lib/slots";
 import { calendarEnabled, createEvent, deleteEvent, lastCalendarError, moveEvent } from "@/lib/calendar";
 import { booking } from "@/content/site";
+import { monthStart, monthTitle } from "@/lib/plan";
 
 const STATUSES: Status[] = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
 
@@ -91,6 +92,13 @@ export async function addProject(_: unknown, form: FormData) {
   const address = String(form.get("address") ?? "").trim();
   const pkg = String(form.get("package") ?? "").trim() || "Custom";
   const clientId = String(form.get("client_id") ?? "").trim();
+  if (pkg === "Monthly content") {
+    if (!clientId) return { ok: false, message: "Pick the client first (add them, then set their plan under Clients)." };
+    if (demoMode) return { ok: true, message: "Started this month (preview mode, nothing stored)." };
+    const r = await openMonth(supabaseAdmin(), clientId);
+    revalidatePath("/admin");
+    return r;
+  }
   if (!address) return { ok: false, message: "Add the address." };
   if (!clientId && !name) return { ok: false, message: "Pick a client or type the new client's name." };
   if (email && !EMAIL.test(email)) return { ok: false, message: "That email doesn't look right." };
@@ -208,4 +216,59 @@ export async function updatePlan(id: string, _: unknown, form: FormData) {
   if (error) return { ok: false, message: /monthly_reels|plan_since/.test(error.message) ? "Run the monthly-plan SQL in Supabase first (I sent it in the chat)." : "Couldn't save. Try again." };
   revalidatePath("/admin");
   return { ok: true, message: reels ? `Saved: ${reels} reels a month. Their portal shows the plan now.` : "Plan ended." };
+}
+
+/** Opens this month's Monthly content project for a client on a plan: one project holds all the month's reels. */
+async function openMonth(db: ReturnType<typeof supabaseAdmin>, clientId: string) {
+  const now = new Date();
+  const { data: c } = await db.from("clients").select("name, monthly_reels").eq("id", clientId).single();
+  if (!c) return { ok: false, message: "Client not found." };
+  const month = monthStart(now);
+  const { data: existing } = await db.from("projects").select("id").eq("client_id", clientId).eq("kind", "monthly").eq("plan_month", month).maybeSingle();
+  if (existing) return { ok: true, message: "This month is already started.", id: existing.id as string };
+  const total = c.monthly_reels ?? 4;
+  const title = monthTitle(now);
+  const folderId = await createDeliveryFolder(c.name, title.replace(" · Monthly content", " · Monthly"), Array.from({ length: total }, (_, i) => `Reel ${i + 1}`));
+  const { data, error } = await db.from("projects").insert({
+    client_id: clientId, kind: "monthly", plan_month: month, reels_total: total, reels_done: 0,
+    address: title, package: "Monthly content", status: "scheduled", drive_folder_id: folderId,
+  }).select("id").single();
+  if (error) return { ok: false, message: /kind|plan_month|reels_/.test(error.message) ? "Run the monthly-projects SQL in Supabase first (I sent it in the chat)." : "Couldn't start the month. Try again." };
+  return { ok: true, message: `Started ${title}${folderId ? " with Reel folders in Drive" : ""}.`, id: data.id as string };
+}
+
+export async function startMonth(clientId: string, _: unknown, __?: FormData) {
+  await requireAdmin();
+  if (demoMode) return { ok: true, message: "Started this month (preview mode, nothing stored)." };
+  const r = await openMonth(supabaseAdmin(), clientId);
+  revalidatePath("/admin");
+  return r;
+}
+
+/** Which reel we're on: Drew taps + / − (0 to total). Reaching the last one marks the month delivered. */
+export async function setReels(id: string, done: number) {
+  await requireAdmin();
+  if (demoMode) return { ok: true, message: `Reel ${done} saved (preview mode, nothing stored).` };
+  const db = supabaseAdmin();
+  const { data: p } = await db.from("projects").select("reels_total, status").eq("id", id).single();
+  const total = p?.reels_total ?? 0;
+  const n = Math.max(0, Math.min(total, Math.round(done)));
+  const status = n >= total && total > 0 ? "delivered" : n > 0 ? "editing" : p?.status ?? "scheduled";
+  const { error } = await db.from("projects").update({ reels_done: n, status, ...(status === "delivered" && p?.status !== "delivered" ? { delivered_at: new Date().toISOString() } : {}) }).eq("id", id);
+  if (error) return { ok: false, message: "Couldn't save. Try again." };
+  revalidatePath("/admin"); revalidatePath("/portal");
+  return { ok: true, message: n >= total ? `All ${total} reels done ✓` : `On reel ${n + 1} of ${total}.` };
+}
+
+/** Deletes a project (and its change requests). Its calendar event goes too; the Drive folder is left alone. */
+export async function deleteProject(id: string, _: unknown, __?: FormData) {
+  await requireAdmin();
+  if (demoMode) return { ok: true, message: "Deleted (preview mode, nothing stored)." };
+  const db = supabaseAdmin();
+  const { data: p } = await db.from("projects").select("calendar_event_id").eq("id", id).single();
+  const { error } = await db.from("projects").delete().eq("id", id);
+  if (error) return { ok: false, message: "Couldn't delete. Try again." };
+  if (p?.calendar_event_id) await deleteEvent(p.calendar_event_id);
+  revalidatePath("/admin");
+  return { ok: true, message: "Deleted. The Drive folder is still there if you need the files." };
 }

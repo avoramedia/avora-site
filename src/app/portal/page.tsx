@@ -21,8 +21,10 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
   const viewer = preview ? { ...signedIn, name: preview.client.name, isAdmin: false } : signedIn;
   const projects = preview ? preview.projects : await myProjects();
   const now = Date.now();
-  const active = projects.filter((p) => (p.status !== "delivered" && p.status !== "cancelled") || inRevision(p));
-  const ready = projects.filter((p) => p.status === "delivered" && !inRevision(p));
+  const months = projects.filter((p) => p.kind === "monthly").sort((a, b) => (b.plan_month ?? "").localeCompare(a.plan_month ?? ""));
+  const oneOffs = projects.filter((p) => p.kind !== "monthly");
+  const active = oneOffs.filter((p) => (p.status !== "delivered" && p.status !== "cancelled") || inRevision(p));
+  const ready = oneOffs.filter((p) => p.status === "delivered" && !inRevision(p));
   // The one thing to look at first: the next shoot, else whatever is being edited.
   const next = active.filter((p) => p.shoot_at && Date.parse(p.shoot_at) > now).sort((a, b) => Date.parse(a.shoot_at!) - Date.parse(b.shoot_at!))[0] ?? active[0];
   const client = preview ? preview.client : signedIn.client;
@@ -44,7 +46,7 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
           <p className="eyebrow">Client portal</p>
           <h1 className="display mt-3 text-5xl md:text-7xl">{first ? <>Hi, <em>{first}.</em></> : <>Welcome <em>back.</em></>}</h1>
           <p className="mt-3 text-mist">
-            {ready.length} {ready.length === 1 ? "listing" : "listings"} ready to download{active.length ? ` · ${active.length} in progress` : ""}
+            {ready.length} {ready.length === 1 ? "project" : "projects"} ready to download{active.length ? ` · ${active.length} in progress` : ""}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-3 whitespace-nowrap">
@@ -87,7 +89,28 @@ export default async function Portal({ searchParams }: { searchParams: Promise<{
         </Link>
       )}
 
-      <Library projects={projects} suffix={preview ? "?view=client" : ""} />
+      {months.length > 0 && (
+        <section className="mt-16">
+          <h2 className="display text-3xl md:text-4xl">Monthly <em>content</em></h2>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {months.map((m) => {
+              const total = m.reels_total ?? 0, done = Math.min(total, m.reels_done ?? 0);
+              return (
+                <Link key={m.id} href={`/portal/projects/${m.id}${preview ? "?view=client" : ""}`} className="group rounded-3xl border border-line bg-coal p-5 transition-colors hover:border-zinc-500">
+                  <p className="text-xs uppercase tracking-[0.2em] text-sky-200">🔁 Monthly</p>
+                  <h3 className="mt-2 text-lg font-semibold tracking-tight">{m.address.replace(" · Monthly content", "")}</h3>
+                  <div className="mt-4 flex gap-1.5" aria-label={`${done} of ${total} reels ready`}>
+                    {Array.from({ length: total }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < done ? "bg-sky-300" : "bg-ivory/10"}`} />)}
+                  </div>
+                  <p className="mt-3 text-sm text-mist">{done >= total ? `All ${total} reels ready ✓` : `${done} of ${total} reels ready`}</p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <Library projects={oneOffs} suffix={preview ? "?view=client" : ""} title={months.length ? <>One-off <em>projects</em></> : undefined} />
     </main>
   );
 }

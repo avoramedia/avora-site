@@ -36,7 +36,9 @@ export function AddProject({ packages, clients }: { packages: OptGroup[]; client
             <input name="email" type="email" placeholder="Their email (optional, add later)" aria-label="New client's email" className={input} />
           </>
         )}
-        <div className="md:col-span-2"><AddressInput label="Address" value={address} onChange={setAddress} onPick={() => {}} /></div>
+        {pkg === "Monthly content"
+          ? <p className="rounded-xl border border-sky-300/20 bg-sky-300/5 px-4 py-3 text-sm text-sky-100 md:col-span-2">Opens this month&apos;s project for that client, with one Drive folder per reel. Reels per month come from their plan under Clients.</p>
+          : <div className="md:col-span-2"><AddressInput label="Address" value={address} onChange={setAddress} onPick={() => {}} /></div>}
         <div className="flex items-center gap-4 md:col-span-2">
           <button disabled={pending} className="press rounded-full bg-ivory px-6 py-2.5 text-sm font-medium text-ink disabled:opacity-60">{pending ? "Adding…" : "Add project"}</button>
           {state?.message && <p role="status" className={`text-sm ${state.ok ? "text-silver" : "text-red-300"}`}>{state.message}</p>}

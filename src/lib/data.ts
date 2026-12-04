@@ -6,6 +6,7 @@ import { booking, listings } from "@/content/site";
 import { calendarEvents } from "@/lib/calendar";
 import { geocode } from "@/lib/geo";
 import { shootMinutes, type Appt } from "@/lib/slots";
+import { monthStart, monthTitle } from "@/lib/plan";
 import type { Busy } from "@/lib/slots";
 
 export type Status = "requested" | "scheduled" | "shot" | "editing" | "delivered" | "cancelled";
@@ -14,6 +15,7 @@ export type Project = {
   id: string; client_id: string; address: string; sqft: number | null; package: string; add_ons: string[];
   status: Status; shoot_at: string | null; access_notes: string | null; drive_folder_id: string | null;
   delivered_at: string | null; created_at: string; calendar_event_id?: string | null; clients?: Client; revision_requests?: { id: string; created_at?: string }[];
+  kind?: "one_off" | "monthly"; plan_month?: string | null; reels_total?: number | null; reels_done?: number;
 };
 export type Viewer = { email: string; name: string; isAdmin: boolean; client: Client | null };
 
@@ -23,6 +25,7 @@ const iso = (d: number, h = 10) => { const t = new Date(); t.setDate(t.getDate()
 const demoProjects: Project[] = [
   { id: "demo-1", client_id: "demo-client", address: listings[0].address, sqft: 2800, package: "Walkthrough + Agent + Drone", add_ons: [], status: "delivered", shoot_at: iso(-9), access_notes: null, drive_folder_id: null, delivered_at: iso(-6), created_at: iso(-14) },
   { id: "demo-2", client_id: "demo-client", address: listings[1].address, sqft: 3400, package: "Walkthrough + Drone", add_ons: [], status: "editing", shoot_at: iso(-2), access_notes: null, drive_folder_id: null, delivered_at: null, created_at: iso(-7) },
+  { id: "demo-m1", client_id: "demo-client", address: monthTitle(new Date()), sqft: null, package: "Monthly content", add_ons: [], status: "editing", shoot_at: null, access_notes: null, drive_folder_id: null, delivered_at: null, created_at: iso(-3), kind: "monthly", plan_month: monthStart(new Date()), reels_total: 4, reels_done: 1 },
   { id: "demo-3", client_id: "demo-client", address: "14 Harbor View Ct", sqft: 1900, package: "Signature Reel", add_ons: [], status: "scheduled", shoot_at: iso(3, 11), access_notes: "Lockbox on side door", drive_folder_id: null, delivered_at: null, created_at: iso(-1) },
 ];
 const demoFiles: { folder: string; files: DriveFile[] }[] = [
@@ -131,11 +134,11 @@ export async function clientPortalForAdmin(clientId: string): Promise<{ client: 
   return { client: client as Client, projects: (data as Project[]) ?? [] };
 }
 
-export type ClientRow = Client & { projects: { id: string; package: string; created_at: string; status: Status }[] };
+export type ClientRow = Client & { projects: Pick<Project, "id" | "package" | "created_at" | "status" | "kind" | "plan_month" | "reels_total" | "reels_done">[] };
 /** Every client with how many projects they have, for the admin Clients list. */
 export async function allClients(): Promise<ClientRow[]> {
   if (demoMode) return [{ ...demoClient, projects: demoProjects }, { id: "demo-jody", email: null, name: "Jody Buck", phone: null, brokerage: null, projects: ["x", "y", "z"].map((id) => ({ id, package: "Past project", created_at: iso(-40), status: "delivered" as Status })) }];
-  const { data } = await supabaseAdmin().from("clients").select("*, projects(id, package, created_at, status)").order("name");
+  const { data } = await supabaseAdmin().from("clients").select("*, projects(id, package, created_at, status, kind, plan_month, reels_total, reels_done)").order("name");
   return (data as ClientRow[]) ?? [];
 }
 

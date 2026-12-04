@@ -53,10 +53,17 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         <div>
           <p className="eyebrow">{p.package}{p.add_ons.length ? ` + ${p.add_ons.join(", ")}` : ""}</p>
           <h1 className="display mt-3 text-5xl md:text-7xl">{p.address}</h1>
-          <p className="mt-3 text-mist">Shoot: {fmtDate(p.shoot_at)}</p>
+          {p.kind !== "monthly" && <p className="mt-3 text-mist">Shoot: {fmtDate(p.shoot_at)}</p>}
         </div>
       </div>
-      <div className="mt-10 max-w-2xl"><StatusTrack status={p.status} /></div>
+      {p.kind === "monthly" ? (
+        <div className="mt-10 max-w-2xl">
+          <div className="flex gap-2">
+            {Array.from({ length: p.reels_total ?? 0 }, (_, i) => <span key={i} className={`h-2.5 flex-1 rounded-full ${i < (p.reels_done ?? 0) ? "bg-sky-300" : "bg-ivory/10"}`} />)}
+          </div>
+          <p className="mt-3 text-sm text-mist">{(p.reels_done ?? 0) >= (p.reels_total ?? 0) ? `All ${p.reels_total} reels ready ✓` : `${p.reels_done ?? 0} of ${p.reels_total} reels ready · each one appears below as soon as it's done`}</p>
+        </div>
+      ) : <div className="mt-10 max-w-2xl"><StatusTrack status={p.status} /></div>}
       {openRevisions(p) > 0 && (
         <p className="mt-6 inline-flex items-center gap-3 rounded-full bg-orange-300/10 px-4 py-2 text-sm text-orange-100">
           <span className="size-2 animate-pulse rounded-full bg-orange-300" />
@@ -65,7 +72,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       )}
 
       <section className="mt-16">
-        {p.status !== "delivered" ? (
+        {p.status !== "delivered" && !(p.kind === "monthly" && (p.reels_done ?? 0) > 0) ? (
           <div className="rounded-2xl border border-line bg-coal p-8">
             <h2 className="text-xl">Your files will appear here</h2>
             <p className="mt-2 max-w-lg text-mist">As soon as your photos and films are ready, they show up on this page and we email you. We email you the moment they are ready.</p>
@@ -82,7 +89,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <h2 className="text-xl">Change requests{revisions.length ? ` · ${revisions.length}` : ""}</h2>
           {revisions.length ? <RevisionList items={revisions} /> : <p className="mt-2 text-mist">No change requests from the client yet.</p>}
         </section>
-      ) : p.status === "delivered" && (
+      ) : (p.status === "delivered" || (p.kind === "monthly" && (p.reels_done ?? 0) > 0)) && (
         <section className="mt-20 max-w-2xl">
           <h2 className="text-xl">Need a change?</h2>
           <p className="mt-2 text-mist">Each film includes one round of revisions. Easiest way: pause a film where you want a change and tap <b className="text-ivory">Add a note</b>. Your note is pinned to that moment. For anything general, write it here.</p>

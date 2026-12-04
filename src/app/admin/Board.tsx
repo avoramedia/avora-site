@@ -5,26 +5,32 @@ import type { Project } from "@/lib/data";
 import { ProjectRow } from "./ProjectRow";
 import { tone } from "./look";
 import { inRevision } from "@/lib/revision";
+import { monthStart } from "@/lib/plan";
 
 type Lane = { key: string; title: string; status: string; list: Project[]; empty: string };
 
 /** Pipeline: colour-coded counters that double as filters, then the projects in each lane. */
-export function Board({ projects }: { projects: Project[] }) {
+export function Board({ projects: all }: { projects: Project[] }) {
+  // Monthly plan projects get their own lane so one-offs and plans never mix.
+  const thisMonth = monthStart(new Date());
+  const monthlyLane = all.filter((p) => p.kind === "monthly" && p.status !== "cancelled" && (p.status !== "delivered" || p.plan_month === thisMonth));
+  const projects = all.filter((p) => p.kind !== "monthly" || (p.status === "delivered" && p.plan_month !== thisMonth));
   const lanes: Lane[] = [
+    { key: "monthly", title: "Monthly", status: "monthly", list: monthlyLane, empty: "No monthly projects this month. Start one from Monthly clients." },
     { key: "new", title: "Requests", status: "requested", list: projects.filter((p) => p.status === "requested"), empty: "" },
     { key: "up", title: "Upcoming shoots", status: "scheduled", list: projects.filter((p) => p.status === "scheduled"), empty: "Nothing on the calendar yet." },
     { key: "edit", title: "In editing", status: "editing", list: projects.filter((p) => p.status === "shot" || p.status === "editing"), empty: "Nothing in the edit bay." },
     { key: "fix", title: "Revision", status: "revision", list: projects.filter(inRevision), empty: "No change requests. Clean slate." },
     { key: "done", title: "Delivered", status: "delivered", list: projects.filter((p) => p.status === "delivered" && !inRevision(p)).reverse(), empty: "Nothing delivered yet." },
   ];
-  const order = ["up", "edit", "fix", "done", "new"];
+  const order = ["monthly", "up", "edit", "fix", "done", "new"];
   lanes.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   const [only, setOnly] = useState<string | null>(null);
   // Requests (e.g. monthly-plan inquiries) only show up when there are some.
   const shown = (only ? lanes.filter((l) => l.key === only) : lanes).filter((l) => l.key !== "new" || l.list.length);
   return (
     <>
-      <div role="tablist" aria-label="Filter projects" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div role="tablist" aria-label="Filter projects" className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {lanes.filter((l) => l.key !== "new").map((l) => {
           const t = tone[l.status];
           const count = l.list.length;

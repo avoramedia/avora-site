@@ -7,6 +7,7 @@ import { bookingMenu } from "@/content/site";
 import { Board } from "./Board";
 import { inRevision } from "@/lib/revision";
 import { planUsage } from "@/lib/plan";
+import { MonthlyStrip } from "./MonthlyStrip";
 import { fmtDate } from "@/components/portal/Status";
 import { AddProject } from "./AddProject";
 import { SetPassword } from "./SetPassword";
@@ -57,25 +58,7 @@ export default async function Admin() {
         </a>
       )}
 
-      {monthly.length > 0 && (
-        <section className="mt-10">
-          <h2 className="flex items-center gap-3 text-sm text-mist"><span className="size-2 rounded-full bg-sky-300" /><span className="text-ivory">Monthly clients</span> · {monthly.length}</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {monthly.map(({ c, u }) => (
-              <a key={c.id} href={`/portal?as=${c.id}`} className="group rounded-3xl border border-line bg-coal/70 p-5 transition-colors hover:border-zinc-500">
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="truncate font-semibold">{c.name}</p>
-                  <p className="shrink-0 text-xs text-mist">{c.monthly_reels} reels/mo</p>
-                </div>
-                <div className="mt-4 flex gap-1.5" aria-label={`${u.used} of ${u.total} reels this ${u.month}`}>
-                  {Array.from({ length: u.total }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < u.used ? "bg-sky-300" : "bg-ivory/10"}`} />)}
-                </div>
-                <p className="mt-3 text-xs text-mist">{u.used} of {u.total} reels this {u.month}{u.left ? ` · ${u.left} to go` : " · all done ✓"}</p>
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
+      {monthly.length > 0 && <MonthlyStrip items={monthly.map(({ c, u }) => ({ id: c.id, name: c.name, reels: c.monthly_reels!, used: u.used, total: u.total, month: u.month, started: u.started }))} />}
 
       <div className="mt-10"><Board projects={all} /></div>
 
@@ -84,7 +67,7 @@ export default async function Admin() {
         <div className="mt-5 space-y-4">
           <AddProject clients={clients.map((c) => ({ id: c.id, name: c.name, email: c.email }))} packages={[
             ...bookingMenu.filter((c) => !c.inquiry).map((c) => ({ group: c.title, options: c.options.map((o) => ({ value: o.name, hint: o.price })) })),
-            { group: "Monthly plan", options: [{ value: "Monthly reel", hint: "Counts toward their reels this month" }, { value: "Monthly content day", hint: "A shoot day for plan reels" }] },
+            { group: "Monthly plan", options: [{ value: "Monthly content", label: "Monthly content (this month)", hint: "One project for all of this month's reels" }] },
             { group: "Other", options: [{ value: "Custom" }] },
           ]} />
           {old && <OldProjects folders={old} />}

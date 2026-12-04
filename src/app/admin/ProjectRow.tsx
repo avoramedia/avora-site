@@ -1,7 +1,8 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { addToCalendar, cancelShoot, revisionDelivered, updateProject } from "./actions";
+import { addToCalendar, cancelShoot, deleteProject, revisionDelivered, setReels, updateProject } from "./actions";
+import { useTransition } from "react";
 import { inRevision, openRevisions } from "@/lib/revision";
 import type { Project } from "@/lib/data";
 import { toEasternLocal } from "@/lib/slots";
@@ -26,7 +27,11 @@ export function ProjectRow({ p }: { p: Project }) {
   const revising = status === "revision" && !rev?.ok;
   const t = tone[status] ?? tone.requested;
   const notes = revising ? openRevisions(p) : p.revision_requests?.length ?? 0;
+  const [deleted, doDelete, deleting] = useActionState(deleteProject.bind(null, p.id), null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const monthly = p.kind === "monthly";
   const folder = p.drive_folder_id ? `https://drive.google.com/drive/folders/${p.drive_folder_id}` : "";
+  if (deleted?.ok) return <p role="status" className="rounded-3xl border border-dashed border-line px-5 py-4 text-sm text-mist">{p.address}: {deleted.message}</p>;
   return (
     <motion.form layout action={action} onChange={() => setDirty(true)}
       className="group relative overflow-hidden rounded-3xl border border-line bg-coal/80 p-5 transition-colors hover:border-zinc-600 md:p-6">
@@ -36,6 +41,7 @@ export function ProjectRow({ p }: { p: Project }) {
           <span className={`inline-flex items-center gap-2 rounded-full ${t.soft} px-3 py-1 text-xs ${t.text}`}>
             <span className={`size-1.5 rounded-full ${t.dot} ${status === "requested" ? "animate-pulse" : ""}`} />{t.label}
           </span>
+          {monthly && <span className="ml-2 inline-flex rounded-full bg-sky-300/10 px-3 py-1 text-xs text-sky-100">🔁 Monthly</span>}
           <p className="mt-3 text-xl font-semibold leading-tight tracking-tight">{p.address}</p>
           <p className="mt-1 text-sm text-mist">{p.clients?.name} · {p.package}{p.add_ons.length ? ` + ${p.add_ons.join(", ")}` : ""}</p>
           <p className="text-xs text-mist/80">{p.clients?.email ?? "No email yet"}{p.clients?.phone ? ` · ${p.clients.phone}` : ""}</p>
@@ -52,6 +58,17 @@ export function ProjectRow({ p }: { p: Project }) {
           )}
           <a href={`/portal/projects/${p.id}`} className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-ivory">View</a>
           <a href={`/portal/projects/${p.id}?view=client`} className="rounded-full border border-line px-3 py-1 text-xs text-mist hover:text-ivory">Client view</a>
+          {confirmDelete ? (
+            <span className="flex items-center gap-2 text-xs">
+              <button type="submit" formAction={doDelete} disabled={deleting} className="rounded-full bg-red-500/80 px-3 py-1 font-medium text-ivory">{deleting ? "Deleting…" : "Yes, delete"}</button>
+              <button type="button" onClick={() => setConfirmDelete(false)} className="text-mist underline underline-offset-4">Keep</button>
+            </span>
+          ) : (
+            <button type="button" onClick={() => setConfirmDelete(true)} aria-label={`Delete ${p.address}`} title="Delete project"
+              className="grid size-7 place-items-center rounded-full border border-line text-mist hover:border-red-300/50 hover:text-red-200">
+              <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+            </button>
+          )}
         </div>
       </div>
 
@@ -60,7 +77,7 @@ export function ProjectRow({ p }: { p: Project }) {
           <Select id={`status-${p.id}`} name="status" value={status} capitalize onChange={(v) => { setStatus(v); setDirty(true); }}
             options={(p.status === "requested" && !wasRevision ? ["requested", ...statuses] : statuses).filter((s) => s !== "revision" || wasRevision).map((s) => ({ value: s }))} />
           {wasRevision && <input type="hidden" name="was_revision" value="1" />}</div>
-        <div><span className="mb-1 block text-xs text-mist">Shoot date</span>
+        {monthly ? <Reels p={p} /> : <div><span className="mb-1 block text-xs text-mist">Shoot date</span>
           {changing ? (
             <input type="datetime-local" name="shoot_at" aria-label="Shoot date" defaultValue={toEasternLocal(p.shoot_at)} className={`${field} w-full`} />
           ) : (
@@ -69,11 +86,11 @@ export function ProjectRow({ p }: { p: Project }) {
               <button type="button" onClick={() => setChanging(true)} className="text-xs text-mist underline underline-offset-4 hover:text-ivory">Change</button>
             </p>
           )}
-        </div>
+        </div>}
         <label><span className="mb-1 block text-xs text-mist">Drive folder link</span>
           <input name="drive" defaultValue={folder} placeholder="Paste the listing's Drive folder" className={`${field} w-full`} /></label>
         <div className="flex h-10 items-center gap-3">
-          {p.status !== "delivered" && !cancelled?.ok && (confirmCancel ? (
+          {!monthly && p.status !== "delivered" && !cancelled?.ok && (confirmCancel ? (
             <span className="flex items-center gap-2 text-xs">
               <button type="submit" formAction={doCancel} disabled={cancelling} className="rounded-full bg-red-500/80 px-4 py-2 font-medium text-ivory">{cancelling ? "Cancelling…" : "Yes, cancel"}</button>
               <button type="button" onClick={() => setConfirmCancel(false)} className="text-mist underline underline-offset-4">Keep</button>
@@ -87,10 +104,41 @@ export function ProjectRow({ p }: { p: Project }) {
           )}
         </div>
       </div>
+      {deleted?.message && !deleted.ok && <p role="status" className="mt-3 text-sm text-red-300">{deleted.message}</p>}
       {cancelled?.message && <p role="status" className={`mt-3 text-sm ${cancelled.ok ? "text-silver" : "text-red-300"}`}>{cancelled.message}</p>}
       {rev?.message && <p role="status" className={`mt-3 text-sm ${rev.ok ? "text-emerald-200" : "text-red-300"}`}>{rev.message}</p>}
       {cal?.message && <p role="status" className={`mt-3 text-sm ${cal.ok ? "text-emerald-200" : "text-red-300"}`}>{cal.message}</p>}
       {state?.message && <p role="status" className={`mt-3 text-sm ${state.ok ? "text-emerald-200" : "text-red-300"}`}>{state.message}</p>}
     </motion.form>
+  );
+}
+
+/** Which reel we're on this month: one dot per reel, tap + / − to move. */
+function Reels({ p }: { p: Project }) {
+  const total = p.reels_total ?? 0;
+  const [done, setDone] = useState(p.reels_done ?? 0);
+  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, start] = useTransition();
+  const move = (n: number) => {
+    const next = Math.max(0, Math.min(total, n));
+    setDone(next);
+    start(async () => setMsg(await setReels(p.id, next)));
+  };
+  const btn = "grid size-8 place-items-center rounded-full border border-line text-lg hover:border-ivory disabled:opacity-30";
+  return (
+    <div>
+      <span className="mb-1 block text-xs text-mist">Reels this month</span>
+      <div className="flex items-center gap-3 py-1">
+        <button type="button" aria-label="One reel back" onClick={() => move(done - 1)} disabled={done <= 0 || pending} className={btn}>−</button>
+        <div className="flex gap-1.5" aria-label={`${done} of ${total} reels done`}>
+          {Array.from({ length: total }, (_, i) => (
+            <motion.span key={i} animate={{ scale: i === done - 1 ? [1, 1.35, 1] : 1 }} className={`size-3 rounded-full ${i < done ? "bg-sky-300" : "bg-ivory/10"}`} />
+          ))}
+        </div>
+        <button type="button" aria-label="Next reel done" onClick={() => move(done + 1)} disabled={done >= total || pending} className={btn}>＋</button>
+        <span className="text-sm">{done >= total ? `All ${total} done ✓` : `${done} of ${total} done`}</span>
+      </div>
+      {msg && !msg.ok && <p className="text-xs text-red-300">{msg.message}</p>}
+    </div>
   );
 }

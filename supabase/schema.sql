@@ -113,3 +113,11 @@ for each row execute function public.link_user_on_client_insert();
 alter table public.clients
   add column monthly_reels int check (monthly_reels is null or monthly_reels > 0),
   add column plan_since date;
+
+-- Monthly plans as projects: one Monthly content project per client per month holds all its reels.
+alter table public.projects
+  add column kind text not null default 'one_off' check (kind in ('one_off','monthly')),
+  add column plan_month date,
+  add column reels_total int check (reels_total is null or reels_total > 0),
+  add column reels_done int not null default 0 check (reels_done >= 0);
+create unique index projects_one_monthly_per_month on public.projects (client_id, plan_month) where kind = 'monthly';

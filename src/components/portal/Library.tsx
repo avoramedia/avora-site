@@ -19,7 +19,7 @@ const label: Record<string, string> = { requested: "Requested", scheduled: "Sche
 type Filter = "all" | "active" | "delivered";
 
 /** Every listing the client has with us: search by address, filter by stage, sort. */
-export function Library({ projects, suffix = "" }: { projects: Project[]; suffix?: string }) {
+export function Library({ projects, suffix = "", title }: { projects: Project[]; suffix?: string; title?: React.ReactNode }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<"new" | "az">("new");
@@ -37,7 +37,7 @@ export function Library({ projects, suffix = "" }: { projects: Project[]; suffix
   return (
     <section className="mt-16">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <h2 className="display text-3xl md:text-4xl">Your <em>listings</em></h2>
+        <h2 className="display text-3xl md:text-4xl">{title ?? <>Your <em>listings</em></>}</h2>
         <div className="flex flex-wrap items-center gap-2">
           {(["all", "active", "delivered"] as Filter[]).map((f) => (
             <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}

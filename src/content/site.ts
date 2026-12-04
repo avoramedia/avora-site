@@ -78,7 +78,7 @@ export const monthlyPlans = [
 ];
 export const planTerms = "For agents and businesses. 3-month minimum.";
 // What the site shows for monthly content: one starting price and a "Let's talk" request (no plan list, no shoot booking).
-export const monthlyFrom = { price: "$1,000", per: "/mo", points: ["4 reels a month to start, shot and edited for you", "Planned around your listings, brand and goals", "For agents and businesses. 3-month minimum."] };
+export const monthlyFrom = { price: "$1,000", per: "/mo", points: ["4 reels a month to start, shot and edited for you", "Social reels planned around your brand and goals (listing videos are booked separately)", "For agents and businesses. 3-month minimum."] };
 
 export const steps = [
   { n: "01", title: "Book online", body: "Pick a package and an open time. You get a confirmation and it's on our calendar instantly." },

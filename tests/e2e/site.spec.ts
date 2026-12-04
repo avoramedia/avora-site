@@ -353,10 +353,33 @@ test("Add a project: pick a current client or add a new one, with monthly packag
   await page.getByText(/Add a project for a client/).click();
   await pick(page, "Client", /^Jody Buck/);
   await expect(page.getByLabel("New client's name")).toHaveCount(0);
-  await pick(page, "Package", /^Monthly reel/);
   await page.getByLabel("Address", { exact: true }).fill("9 Test Ct");
   await page.getByRole("button", { name: "Add project" }).click();
   await expect(page.getByText("Added (preview mode, nothing stored).")).toBeVisible();
+  await pick(page, "Package", /^Monthly content \(this month\)/);
+  await expect(page.getByLabel("Address", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add project" }).click();
+  await expect(page.getByText("Started this month (preview mode, nothing stored).")).toBeVisible();
   await pick(page, "Client", /New client/);
   await expect(page.getByLabel("New client's name")).toBeVisible();
+});
+
+test("monthly: one project per month, reels move with + / −, kept apart from one-offs", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page.getByRole("tab", { name: /Monthly/ })).toContainText("1");
+  const row = page.locator("form", { hasText: "Monthly content" }).filter({ has: page.getByRole("button", { name: "Next reel done" }) });
+  await expect(row.getByText("1 of 4 done")).toBeVisible();
+  await row.getByRole("button", { name: "Next reel done" }).click();
+  await expect(row.getByText("2 of 4 done")).toBeVisible();
+  await page.goto("/portal");
+  await expect(page.getByRole("heading", { name: /Monthly content/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /One-off projects/ })).toBeVisible();
+});
+
+test("admin can delete a project after confirming", async ({ page }) => {
+  await page.goto("/admin");
+  const row = page.locator("form", { hasText: "5944 Tomahawk St" });
+  await row.getByRole("button", { name: "Delete 5944 Tomahawk St" }).click();
+  await row.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByText(/5944 Tomahawk St: Deleted/)).toBeVisible();
 });

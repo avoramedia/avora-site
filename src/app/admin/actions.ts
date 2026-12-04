@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { demoMode, env } from "@/lib/config";
 import { getViewer, type Status } from "@/lib/data";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { folderIdFrom, listFolder } from "@/lib/drive";
+import { createDeliveryFolder, folderIdFrom, listFolder } from "@/lib/drive";
 import { esc, sendEmail } from "@/lib/email";
 import { fromEasternLocal, shootMinutes } from "@/lib/slots";
 import { calendarEnabled, createEvent, deleteEvent, moveEvent } from "@/lib/calendar";
@@ -87,7 +87,8 @@ export async function addProject(_: unknown, form: FormData) {
   const db = supabaseAdmin();
   const c = await findOrCreateClient(db, name, email || null);
   if (!c) return { ok: false, message: "Couldn't create client." };
-  const { error } = await db.from("projects").insert({ client_id: c.id, address, package: pkg, status: "scheduled" });
+  const folderId = await createDeliveryFolder(name, address);
+  const { error } = await db.from("projects").insert({ client_id: c.id, address, package: pkg, status: "scheduled", drive_folder_id: folderId });
   if (error) return { ok: false, message: "Couldn't add project." };
   revalidatePath("/admin");
   return { ok: true, message: c.email ? "Project added. The client can sign in with their email." : "Project added. Add their email under Clients when you have it." };

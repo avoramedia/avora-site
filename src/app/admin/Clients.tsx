@@ -9,8 +9,8 @@ const input = "min-w-0 flex-1 rounded-lg border border-line bg-ink px-3 py-2 tex
 export function Clients({ clients }: { clients: ClientRow[] }) {
   const missing = clients.filter((c) => !c.email).length;
   return (
-    <details className="rounded-2xl border border-line p-5" open={missing > 0}>
-      <summary className="cursor-pointer text-sm">Clients · {clients.length}{missing ? ` · ${missing} without an email` : ""}</summary>
+    <details className="rounded-3xl border border-line bg-coal/60 p-5" open={missing > 0}>
+      <summary className="cursor-pointer text-sm">👥 Clients · {clients.length}{missing ? ` · ${missing} without an email` : ""}</summary>
       <p className="mt-3 max-w-2xl text-sm text-mist">A client signs in with the email here. Changing it moves their portal to the new address. Adding it sends nothing; tell them to sign in at avoramedia.co/portal.</p>
       <div className="mt-5 space-y-2">
         {clients.map((c) => <Row key={c.id} c={c} />)}

@@ -1,7 +1,7 @@
 // Google Drive access through a service account, using Web Crypto so it runs on Cloudflare Workers and Node alike.
 // Drew shares his "Avora Deliveries" Drive folder with the service account (Viewer). Clients never touch Drive:
 // every list, preview and download goes through avoramedia.co.
-import { env } from "@/lib/config";
+import { driveEnabled, env } from "@/lib/config";
 
 export type DriveFile = {
   id: string;
@@ -146,4 +146,46 @@ export async function unlinkedFolders(linked: Set<string>, limit = 200): Promise
     for (const sub of inside.filter((f) => f.mimeType === FOLDER)) if (!linked.has(sub.id)) out.push({ id: sub.id, name: sub.name, group: top.name });
   });
   return out;
+}
+
+/**
+ * Sets up the delivery folder for a new booking inside Avora Deliveries:
+ * Avora Deliveries / Client name / Address / Video. Reuses folders that already exist with the same name.
+ * Needs the service account to be an Editor on Avora Deliveries. Returns the address folder id, or null on any failure
+ * (a booking never fails because of Drive).
+ */
+export async function createDeliveryFolder(client: string, address: string, subfolders = ["Video"]): Promise<string | null> {
+  if (!driveEnabled) return null;
+  try {
+    const t = await googleToken("https://www.googleapis.com/auth/drive");
+    const clean = (s: string) => s.replace(/[\\/]/g, "-").replace(/\s+/g, " ").trim().slice(0, 120);
+    const ensure = async (name: string, parent: string) => {
+      const q = `'${parent}' in parents and name = '${name.replace(/\\/g, "").replace(/'/g, "\\'")}' and mimeType = '${FOLDER}' and trashed = false`;
+      const found = (await search(q))[0];
+      if (found) return found.id;
+      const r = await fetch("https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id", {
+        method: "POST", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" },
+        body: JSON.stringify({ name, mimeType: FOLDER, parents: [parent] }),
+      });
+      if (!r.ok) throw new Error(`Drive create failed: ${r.status} ${await r.text()}`);
+      return ((await r.json()) as { id: string }).id;
+    };
+    const root = await deliveriesRoot();
+    if (!root) throw new Error("Avora Deliveries folder not found (share it with the service account as Editor)");
+    const clientFolder = await ensure(clean(client) || "Clients", root);
+    const folder = await ensure(clean(address) || "New project", clientFolder);
+    await Promise.all(subfolders.map((s) => ensure(s, folder)));
+    return folder;
+  } catch (e) {
+    console.error("[drive] delivery folder", e);
+    return null;
+  }
+}
+
+/** The shared "Avora Deliveries" folder (or GOOGLE_DELIVERIES_FOLDER_ID if set). */
+async function deliveriesRoot(): Promise<string | null> {
+  const fixed = process.env.GOOGLE_DELIVERIES_FOLDER_ID?.trim();
+  if (fixed) return folderIdFrom(fixed);
+  const shared = await search(`sharedWithMe and mimeType = '${FOLDER}' and trashed = false`);
+  return (shared.find((f) => /avora deliveries/i.test(f.name)) ?? (shared.length === 1 ? shared[0] : null))?.id ?? null;
 }

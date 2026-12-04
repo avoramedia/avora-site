@@ -10,8 +10,8 @@ export function OldProjects({ folders }: { folders: Unlinked[] }) {
   const groups = new Map<string, Unlinked[]>();
   for (const f of folders) { const k = f.group ?? ""; groups.set(k, [...(groups.get(k) ?? []), f]); }
   return (
-    <details className="rounded-2xl border border-line p-5" open={folders.length > 0}>
-      <summary className="cursor-pointer text-sm">Old projects in Drive · {folders.length} not linked yet</summary>
+    <details className="rounded-3xl border border-line bg-coal/60 p-5" open={folders.length > 0}>
+      <summary className="cursor-pointer text-sm">🗂️ Old projects in Drive · {folders.length} not linked yet</summary>
       <p className="mt-3 max-w-2xl text-sm text-mist">Folders inside Avora Deliveries that aren&apos;t in the portal yet. Link them to a client and they show up as delivered in that client&apos;s portal. The email can wait: add it under Clients when you&apos;re ready. No emails are sent.</p>
       <div className="mt-6 space-y-6">
         {[...groups].map(([group, list]) => <Group key={group || "loose"} group={group} list={list} />)}

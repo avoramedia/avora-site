@@ -1,4 +1,5 @@
 "use server";
+import { createDeliveryFolder } from "@/lib/drive";
 import { demoMode, env } from "@/lib/config";
 import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
 import { appointments } from "@/lib/data";
@@ -61,8 +62,10 @@ export async function createBooking(_: BookState, form: FormData): Promise<BookS
     title: `${category.title}: ${pkg} · ${name}`, start: when, minutes, location: address || undefined,
     description: [`${name} · ${email}${phone ? ` · ${phone}` : ""}`, brokerage, addOns.length ? `Add-ons: ${addOns.join(", ")}` : "", notes ? `Notes: ${notes}` : "", "Booked on avoramedia.co"].filter(Boolean).join("\n"),
   }) : null;
+  // Ready-made Drive folder (Avora Deliveries / client / address / Video) so delivery is just drop files in.
+  const folderId = await createDeliveryFolder(name, address || `${category.title} ${new Date().toISOString().slice(0, 10)}`);
   const { error } = await db.from("projects").insert({
-    calendar_event_id: eventId, lat: at?.lat ?? null, lon: at?.lon ?? null, duration_min: when ? minutes : null,
+    calendar_event_id: eventId, drive_folder_id: folderId, lat: at?.lat ?? null, lon: at?.lon ?? null, duration_min: when ? minutes : null,
     client_id: clientId, address: address || `${category.title}: ${name}`, sqft: category.askSize ? sqftFor[size] ?? null : null,
     package: pkg, add_ons: addOns, status: when ? "scheduled" : "requested" /* a picked time is a confirmed shoot */, shoot_at: when ? when.toISOString() : null, access_notes: notes || null,
   });

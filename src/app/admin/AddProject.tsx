@@ -6,8 +6,8 @@ export function AddProject({ packages }: { packages: string[] }) {
   const [state, action, pending] = useActionState(addProject, null);
   const input = "rounded-lg border border-line bg-ink px-3 py-2.5 text-sm outline-none focus:border-silver";
   return (
-    <details className="rounded-2xl border border-line p-5">
-      <summary className="cursor-pointer text-sm">+ Add a project for a client (for shoots booked by text or phone)</summary>
+    <details className="rounded-3xl border border-line bg-coal/60 p-5">
+      <summary className="cursor-pointer text-sm">➕ Add a project for a client (for shoots booked by text or phone)</summary>
       <form action={action} className="mt-5 grid gap-3 md:grid-cols-5">
         <input name="name" placeholder="Client name" required className={input} />
         <input name="email" type="email" placeholder="Client email (optional)" className={input} />

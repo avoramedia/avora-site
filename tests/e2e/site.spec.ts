@@ -216,3 +216,12 @@ test("recent work moves with arrow buttons, not page scrolling", async ({ page }
   await expect.poll(() => rail.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before + 100);
   await expect(page.getByRole("button", { name: "Previous films" }).locator("visible=true")).toBeEnabled();
 });
+
+test("admin shows the shoot date as text and only edits it after Change", async ({ page }) => {
+  await page.goto("/admin");
+  const row = page.locator("form", { hasText: "14 Harbor View Ct" });
+  await expect(row.getByText("Shoot date")).toBeVisible();
+  await expect(row.getByLabel("Shoot date")).toHaveCount(0);
+  await row.getByRole("button", { name: "Change" }).click();
+  await expect(row.getByLabel("Shoot date")).toHaveValue(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+});

@@ -1,13 +1,15 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { updateProject } from "./actions";
 import type { Project } from "@/lib/data";
 import { toEasternLocal } from "@/lib/slots";
+import { fmtDate } from "@/components/portal/Status";
 
 const statuses = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
 
 export function ProjectRow({ p }: { p: Project }) {
   const [state, action, pending] = useActionState(updateProject.bind(null, p.id), null);
+  const [changing, setChanging] = useState(!p.shoot_at);
   const input = "rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-silver";
   return (
     <form action={action} className="grid gap-4 rounded-2xl border border-line bg-coal p-5 md:grid-cols-12 md:items-end">
@@ -20,8 +22,16 @@ export function ProjectRow({ p }: { p: Project }) {
       </div>
       <label className="md:col-span-2"><span className="mb-1 block text-xs text-mist">Status</span>
         <select name="status" defaultValue={p.status} className={`${input} w-full capitalize`}>{statuses.map((s) => <option key={s}>{s}</option>)}</select></label>
-      <label className="md:col-span-2"><span className="mb-1 block text-xs text-mist">Shoot time (ET)</span>
-        <input type="datetime-local" name="shoot_at" defaultValue={toEasternLocal(p.shoot_at)} className={`${input} w-full`} /></label>
+      <div className="md:col-span-2"><span className="mb-1 block text-xs text-mist">Shoot date</span>
+        {changing ? (
+          <input type="datetime-local" name="shoot_at" aria-label="Shoot date" defaultValue={toEasternLocal(p.shoot_at)} className={`${input} w-full`} />
+        ) : (
+          <p className="flex items-center gap-3 py-2 text-sm">
+            <span>{fmtDate(p.shoot_at)}</span>
+            <button type="button" onClick={() => setChanging(true)} className="text-xs text-mist underline underline-offset-4 hover:text-ivory">Change</button>
+          </p>
+        )}
+      </div>
       <label className="md:col-span-3"><span className="mb-1 block text-xs text-mist">Drive folder link</span>
         <input name="drive" defaultValue={p.drive_folder_id ? `https://drive.google.com/drive/folders/${p.drive_folder_id}` : ""} placeholder="Paste the listing's Drive folder" className={`${input} w-full`} /></label>
       <div className="flex items-center gap-3 md:col-span-2">

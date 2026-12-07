@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { allClients, allCodes, allProjects, getViewer } from "@/lib/data";
@@ -25,9 +26,6 @@ export default async function Admin() {
   if (!v.isAdmin) notFound();
   const [all, cal, clients, codes] = await Promise.all([allProjects(), demoMode ? null : calendarCheck(), allClients(), allCodes()]);
   const linked = new Set(all.map((p) => p.drive_folder_id).filter(Boolean) as string[]);
-  const old: Unlinked[] | null = demoMode
-    ? [{ id: "f1", name: "1161 Green Holly", group: "Jody Buck" }, { id: "f2", name: "127 Cresston", group: "Jody Buck" }, { id: "f3", name: "88 Main St", group: null }]
-    : driveEnabled ? await unlinkedFolders(linked).catch(() => null) : null;
   const now = Date.now();
   const monthly = clients.filter((c) => c.monthly_reels).map((c) => ({ c, u: planUsage(c, c.projects) }));
   const next = all.filter((p) => p.status === "scheduled" && p.shoot_at && Date.parse(p.shoot_at) > now).sort((a, b) => Date.parse(a.shoot_at!) - Date.parse(b.shoot_at!))[0];
@@ -71,7 +69,8 @@ export default async function Admin() {
             { group: "Monthly plan", options: [{ value: "Monthly content", label: "Monthly content (this month)", hint: "One project for all of this month's reels" }] },
             { group: "Other", options: [{ value: "Custom" }] },
           ]} />
-          {old && <OldProjects folders={old} />}
+          {/* Scanning Drive for old folders is slow (one request per folder), so it streams in after the page shows. */}
+          <Suspense fallback={null}><OldFolders linked={linked} /></Suspense>
           <Clients clients={clients} />
           <Discounts codes={codes} />
           <SetPassword />
@@ -87,4 +86,11 @@ function relDays(ms: number) {
   if (h < 24) return h < 1 ? "within the hour" : `in ${Math.round(h)} ${Math.round(h) === 1 ? "hour" : "hours"}`;
   const d = Math.round(h / 24);
   return d === 1 ? "tomorrow" : `in ${d} days`;
+}
+
+async function OldFolders({ linked }: { linked: Set<string> }) {
+  const old: Unlinked[] | null = demoMode
+    ? [{ id: "f1", name: "1161 Green Holly", group: "Jody Buck" }, { id: "f2", name: "127 Cresston", group: "Jody Buck" }, { id: "f3", name: "88 Main St", group: null }]
+    : driveEnabled ? await unlinkedFolders(linked).catch(() => null) : null;
+  return old ? <OldProjects folders={old} /> : null;
 }

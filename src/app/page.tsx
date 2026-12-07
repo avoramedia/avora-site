@@ -70,7 +70,7 @@ export default function Home() {
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-24 md:grid-cols-2 md:px-8 md:py-36">
           <Reveal>
             <div className="group relative aspect-square overflow-hidden rounded-3xl bg-coal">
-              <Image src="/drew-headshot.JPG" alt="Drew Chavis, creative director of Avora Media" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover transition-transform duration-[1.4s] ease-[cubic-bezier(.2,.7,.2,1)] group-hover:scale-105" />
+              <Image src="/drew-headshot-v2.jpg" alt="Drew Chavis, creative director of Avora Media" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-[50%_4%] transition-transform duration-[1.4s] ease-[cubic-bezier(.2,.7,.2,1)] group-hover:scale-105" />
             </div>
           </Reveal>
           <Reveal delay={120}>

@@ -2,6 +2,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Suggestion } from "@/app/api/address/route";
 
+// Suggestions already fetched this visit, so backspacing and retyping shows them at once.
+const seen = new Map<string, Suggestion[]>();
+
 const field = "w-full rounded-xl border border-line bg-coal px-4 py-3.5 text-base outline-none transition-colors focus:border-silver";
 
 /** Address box with suggestions as you type. Picking one also gives exact coordinates for drive-time math. */
@@ -12,17 +15,21 @@ export function AddressInput({ label, value, onChange, onPick }: { label: string
   const picked = useRef("");
   const id = useId();
 
+  // Suggestions start from the first character typed (a house number is enough), with a short pause so fast typing sends fewer lookups.
   useEffect(() => {
     const q = value.trim();
-    if (q.length < 4 || q === picked.current) { setList([]); return; }
+    if (!q || q === picked.current) { setList([]); setOpen(false); return; }
+    const hit = seen.get(q.toLowerCase());
     let live = true;
     const t = setTimeout(async () => {
+      if (hit) { setList(hit); setActive(-1); setOpen(hit.length > 0); return; }
       try {
         const r = await fetch(`/api/address?q=${encodeURIComponent(q)}`);
         const j = (await r.json()) as Suggestion[];
+        seen.set(q.toLowerCase(), j);
         if (live) { setList(j); setActive(-1); setOpen(j.length > 0); }
       } catch { /* typing still works without suggestions */ }
-    }, 250);
+    }, hit ? 0 : 120);
     return () => { live = false; clearTimeout(t); };
   }, [value]);
 

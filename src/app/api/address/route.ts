@@ -9,7 +9,7 @@ const cache = new Map<string, { at: number; list: Suggestion[] }>();
 
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 120);
-  if (q.length < 4) return Response.json([]);
+  if (!q) return Response.json([]);
   const key = q.toLowerCase();
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 3600_000) return Response.json(hit.list);

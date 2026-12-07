@@ -126,7 +126,7 @@ export type BookCategory = { key: string; title: string; blurb: string; needsSho
 
 export const bookingMenu: BookCategory[] = [
   { key: "real-estate", title: "Real Estate", blurb: "Cinematic house tours, with drone and agent on camera options.", needsShoot: true, askSize: true,
-    options: packages.map((p) => ({ name: p.name, price: p.price })), note: `Homes over ${largeHomeFee.threshold} add ${largeHomeFee.price.replace("+", "")}.` },
+    options: packages.map((p) => ({ name: p.name, price: p.price })) },
   { key: "brand", title: "Brand Content", blurb: "Social reels and content for businesses and agents, made for Instagram and TikTok.", needsShoot: true,
     options: [
       { name: "Signature Reel", price: "$325" },

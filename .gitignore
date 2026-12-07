@@ -42,3 +42,7 @@ next-env.d.ts
 .env*.local
 !.env.example
 *.tsbuildinfo
+
+# Cloudflare / OpenNext
+.open-next/
+.wrangler/

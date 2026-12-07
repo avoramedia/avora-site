@@ -51,9 +51,9 @@ export const clientLogos = [
 ];
 
 export const services = [
-  { title: "House Tours", body: "Cinematic walkthrough films with gimbal movement, graded and cut to music. Add drone, and put the agent on camera.", from: "$325" },
+  { title: "House Tours", body: "Short-form walkthrough films for social, with gimbal movement, graded and cut to music. Add drone, and put the agent on camera.", from: "$325" },
     { title: "Monthly Content Plans", body: "A steady stream of reels every month for agents and businesses, with a quarterly brand video on Pro.", from: "$750/mo" },
-  { title: "Agent on Camera", body: "Put yourself in the tour. Intros and walk-and-talks that build your personal brand with every listing.", from: "$400" },
+  { title: "Agent on Camera", body: "Put yourself in the tour. Intros and walk-and-talks that build your personal brand with every listing.", from: "$475" },
   { title: "Brand Content", body: "Content and commercials for local businesses. Start with a try-it video, credited to your first month on a plan.", from: "$325" },
 ];
 
@@ -61,8 +61,8 @@ export type Pkg = { name: string; price: string; tagline: string; items: string[
 
 // House tours (bookable online).
 export const packages: Pkg[] = [
-  { name: "Walkthrough", price: "$325", tagline: "The cinematic tour.", items: ["Cinematic walkthrough film", "Gimbal movement, graded and cut to music", "Horizontal for MLS and YouTube", "Delivered in 2 to 4 days"] },
-  { name: "Walkthrough + Drone", price: "$400", tagline: "Show the lot and the neighborhood.", items: ["Everything in Walkthrough", "Drone aerials of the home and area"] },
+  { name: "Walkthrough", price: "$325", tagline: "The cinematic tour.", items: ["Vertical walkthrough for Instagram, TikTok and Reels", "Gimbal movement, graded and cut to music", "Horizontal version if you need one", "Delivered in 2 to 4 days"] },
+  { name: "Walkthrough + Drone", price: "$425", tagline: "Show the lot and the neighborhood.", items: ["Everything in Walkthrough", "Drone aerials of the home and area"] },
   { name: "Walkthrough + Agent + Drone", price: "$475", tagline: "The complete listing film.", featured: true, items: ["Everything in Walkthrough", "Agent on camera", "Drone aerials"] },
 ];
 export const largeHomeFee = { threshold: "4,000 sq ft", price: "+$75" };

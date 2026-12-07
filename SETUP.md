@@ -23,6 +23,8 @@ Resend.com → verify avoramedia.co → API key into `RESEND_API_KEY`. Without i
 ## 4. Hosting
 Set the env vars from `.env.example` in the host's dashboard. ADMIN_EMAILS controls who can open /admin.
 
+Cloudflare (free, since Dec 2026): the Worker **avora-redesign** builds this branch from GitHub (build `npm run build`, deploy `npx wrangler deploy`, which sets up OpenNext on its own) and serves it at avora-redesign.drew-14e.workers.dev. Put the env vars under Settings → Variables and secrets (the `NEXT_PUBLIC_*` ones also under Build → Variables, since they're baked in at build time), and set `NEXT_PUBLIC_SITE_URL` to the site's own URL. Without the Supabase vars it runs in demo mode. Add that URL + `/auth/callback` to Supabase Auth's redirect URLs.
+
 ## Editing content
 All text, prices, packages, availability and portfolio videos live in `src/content/site.ts`.
 

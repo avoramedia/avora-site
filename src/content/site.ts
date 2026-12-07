@@ -48,6 +48,9 @@ export const clientLogos = [
   { name: "Jody", src: "/media/logos/jody.webp" },
   { name: "Industry Vox", src: "/media/logos/industryvox.webp" },
   { name: "FIFINE", src: "/media/logos/fifine.webp" },
+  { name: "Elite Spinal Health and Wellness", src: "/media/logos/elite.webp" },
+  { name: "Black Oak Title", src: "/media/logos/blackoak.webp" },
+  { name: "IK Multimedia", src: "/media/logos/ikmultimedia.webp" },
 ];
 
 export const services = [

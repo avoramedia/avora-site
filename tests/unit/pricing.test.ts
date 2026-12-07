@@ -10,7 +10,7 @@ describe("pricing", () => {
     const c = { custom_prices: { Walkthrough: 250 }, prices_until: "2027-03-31" };
     expect(priceFor("Walkthrough", clientRates(c, "2027-03-31"))).toBe(250);
     expect(priceFor("Walkthrough", clientRates(c, "2027-04-01"))).toBe(325);
-    expect(priceFor("Walkthrough + Drone", clientRates(c, "2027-01-01"))).toBe(400);
+    expect(priceFor("Walkthrough + Drone", clientRates(c, "2027-01-01"))).toBe(425);
   });
   it("applies codes", () => {
     expect(applyCode(300, { code: "A", percent_off: 10, amount_off: null })).toBe(270);

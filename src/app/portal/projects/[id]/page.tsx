@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getViewer, projectForViewer, projectFiles, revisionsFor, scriptsFor } from "@/lib/data";
 import { Scripts } from "@/components/portal/Scripts";
-import { demoMode } from "@/lib/config";
+import { demoMode, env } from "@/lib/config";
+import { signedFileLink } from "@/lib/fileLink";
 import { StatusTrack, fmtDate } from "@/components/portal/Status";
 import { Gallery, type GalleryGroup } from "@/components/portal/Gallery";
 import { RevisionForm } from "@/components/portal/RevisionForm";
@@ -30,16 +31,19 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   let filesError = false;
   try {
     const raw = await projectFiles(p);
-    groups = raw.map((g) => ({
+    // Signed /files/ links are served by the Worker straight from Drive (see src/lib/fileLink.ts).
+    const secret = env.supabaseService;
+    const src = (f: { id: string; name: string }) => (secret ? signedFileLink(secret, f.id, f.name) : Promise.resolve(`/api/files/${p.id}/${f.id}`));
+    groups = await Promise.all(raw.map(async (g) => ({
       folder: g.folder,
-      files: g.files.map((f) => ({
+      files: await Promise.all(g.files.map(async (f) => ({
         id: f.id, name: f.name, mimeType: f.mimeType, size: Number(f.size ?? 0),
-        src: demoMode ? (f.mimeType.startsWith("video/") ? listings[0].video : "") : `/api/files/${p.id}/${f.id}`,
+        src: demoMode ? (f.mimeType.startsWith("video/") ? listings[0].video : "") : await src(f),
         thumb: demoMode ? "" : `/api/thumb/${p.id}/${f.id}`,
         w: f.videoMediaMetadata?.width ?? f.imageMediaMetadata?.width, h: f.videoMediaMetadata?.height ?? f.imageMediaMetadata?.height,
         secs: f.videoMediaMetadata?.durationMillis ? Number(f.videoMediaMetadata.durationMillis) / 1000 : undefined,
-      })),
-    }));
+      }))),
+    })));
   } catch { filesError = true; }
 
   return (

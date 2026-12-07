@@ -2,7 +2,7 @@
   // Redesign preview on Cloudflare Workers (OpenNext). Build: npx opennextjs-cloudflare build. Deploy: npx opennextjs-cloudflare deploy.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "avora-redesign",
-  "main": ".open-next/worker.js",
+  "main": "worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },

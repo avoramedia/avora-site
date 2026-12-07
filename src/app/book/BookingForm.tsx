@@ -27,11 +27,12 @@ export function BookingForm({ menu, initialType, initialOption, me = null, rates
   const [retry, setRetry] = useState(0);
   const [day, setDay] = useState("");
   const [slot, setSlot] = useState("");
+  const shoot = !!cat?.needsShoot && !cat.options.find((o) => o.name === option)?.inquiry; // try-it video etc. are requests, no time picked
   const large = false; // home size question removed (Drew, 2026-12-07)
 
   // Open times depend on where the shoot is and how long it runs, so they're fetched once the address is in.
   useEffect(() => {
-    if (!cat?.needsShoot || !option || address.trim().length < 6) { setDays(null); return; }
+    if (!shoot || !option || address.trim().length < 6) { setDays(null); return; }
     let live = true;
     setLoading(true);
     const t = setTimeout(async () => {
@@ -49,7 +50,7 @@ export function BookingForm({ menu, initialType, initialOption, me = null, rates
       finally { if (live) setLoading(false); }
     }, 600);
     return () => { live = false; clearTimeout(t); };
-  }, [cat?.needsShoot, option, address, large, coords, retry]);
+  }, [shoot, option, address, large, coords, retry]);
   const chosen = cat?.options.find((o) => o.name === option);
   // Price shown: the client's own rate when they have one, then any discount code.
   const priceText = (o: { name: string; price: string }) => (rates[o.name] != null ? fmt(rates[o.name]) : o.price);
@@ -65,7 +66,7 @@ export function BookingForm({ menu, initialType, initialOption, me = null, rates
   });
 
   const pickType = (c: BookCategory) => { setType(c.key); setOption(c.options[0].name); setSlot(""); };
-  const ready = !!cat && !!chosen && (!cat.needsShoot || !!slot);
+  const ready = !!cat && !!chosen && (!shoot || !!slot);
 
   if (state?.ok) {
     return (
@@ -111,7 +112,7 @@ export function BookingForm({ menu, initialType, initialOption, me = null, rates
         )}
       </fieldset>
 
-      {cat?.needsShoot && (
+      {shoot && (
         <fieldset className="grid min-w-0 gap-4 md:grid-cols-3">
           <legend className="mb-4 text-lg">2. {cat.askSize ? "Where's the property?" : "Where are we shooting?"}</legend>
           <div className="md:col-span-3">
@@ -121,7 +122,7 @@ export function BookingForm({ menu, initialType, initialOption, me = null, rates
         </fieldset>
       )}
 
-      {cat?.needsShoot && (
+      {shoot && (
         <fieldset className="min-w-0">
           <legend className="text-lg">3. Date and time <span className="text-sm text-mist">(Eastern)</span></legend>
           {address.trim().length < 6 ? (
@@ -144,13 +145,13 @@ export function BookingForm({ menu, initialType, initialOption, me = null, rates
 
       {cat && (
         <fieldset className="grid min-w-0 gap-4 md:grid-cols-2">
-          <legend className="mb-4 text-lg">{cat.needsShoot ? 4 : 2}. Your details</legend>
+          <legend className="mb-4 text-lg">{shoot ? 4 : 2}. Your details</legend>
           {me && <p className="-mt-2 text-sm text-emerald-300 md:col-span-2">✓ Filled in from your client account. Change anything that&apos;s different this time.</p>}
           <div><label htmlFor="name" className="mb-2 block text-sm text-mist">Your name</label><input id="name" name="name" required autoComplete="name" defaultValue={me?.name} className={field} /></div>
           <div><label htmlFor="email" className="mb-2 block text-sm text-mist">Email</label><input id="email" name="email" type="email" required autoComplete="email" defaultValue={me?.email} className={field} /></div>
           <div><label htmlFor="phone" className="mb-2 block text-sm text-mist">Phone</label><input id="phone" name="phone" type="tel" autoComplete="tel" defaultValue={me?.phone} className={field} /></div>
           <div className={cat.askSize ? "" : "md:col-span-2"}><label htmlFor="brokerage" className="mb-2 block text-sm text-mist">{cat.askSize ? "Brokerage (optional)" : "Business or brokerage (optional)"}</label><input id="brokerage" name="brokerage" autoComplete="organization" defaultValue={me?.brokerage} className={field} /></div>
-          {cat.needsShoot && (
+          {shoot && (
             <div className="md:col-span-2">
               <label htmlFor="code" className="mb-2 block text-sm text-mist">Discount code (optional)</label>
               <div className="flex gap-2">
@@ -170,7 +171,7 @@ export function BookingForm({ menu, initialType, initialOption, me = null, rates
       <div className="flex flex-col gap-4 border-t border-line pt-8 md:flex-row md:items-center md:justify-between">
         <p className="text-sm text-mist">{chosen ? `${chosen.name} · ${finalPrice != null ? fmt(finalPrice) : chosen.price}${code ? ` with ${code.code}` : ""}` : "Choose what you'd like to book."}</p>
         <button disabled={pending || !ready} className="press shine rounded-full bg-ivory px-10 py-4 text-sm font-medium text-ink disabled:pointer-events-none disabled:opacity-40">
-          {pending ? "Booking…" : !cat ? "Choose a type to continue" : !ready ? (address.trim().length < 6 ? "Add the address to continue" : "Pick a time to continue") : cat.needsShoot ? "Confirm booking" : "Send request"}
+          {pending ? "Booking…" : !cat ? "Choose a type to continue" : !ready ? (address.trim().length < 6 ? "Add the address to continue" : "Pick a time to continue") : shoot ? "Confirm booking" : "Send request"}
         </button>
       </div>
       {state && !state.ok && <p role="alert" className="text-red-300">{state.message}</p>}

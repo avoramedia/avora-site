@@ -38,7 +38,7 @@ test("home shows the real price sheet and brand", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1")).toContainText(/visuals that/i);
   const panel = page.getByRole("tabpanel");
-  for (const p of ["$300", "$475"]) await expect(panel.getByText(p, { exact: true })).toBeVisible();
+  for (const p of ["$325", "$475"]) await expect(panel.getByText(p, { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /Monthly Content/ }).click();
   await expect(panel.getByText("$1,000/mo", { exact: true })).toBeVisible();
   await expect(panel.getByText("$750/mo")).toHaveCount(0);
@@ -82,7 +82,7 @@ test("every content type can be chosen, each with its own options", async ({ pag
     await page.getByText(type, { exact: true }).click();
     const sel = page.getByLabel(label, { exact: true });
     await expect(sel).toBeVisible();
-    await pick(page, label, new RegExp(`^${option.replace(/[+()]/g, "\\$&")}\\s*(\\$|Starting)`));
+    await pick(page, label, new RegExp(`^${option.replace(/[+()]/g, "\\$&")}\\s*(\\$|Starting|Contact)`));
     await expect(sel).toContainText(option);
   }
 });

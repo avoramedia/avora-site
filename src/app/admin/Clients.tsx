@@ -77,7 +77,7 @@ function Prices({ c }: { c: ClientRow }) {
       <form action={(f) => { setDirty(false); action(f); }} onChange={() => setDirty(true)} className="mt-3 space-y-3">
         <p className="text-mist">Leave a box blank for the standard price. {c.name} sees these prices when signed in and booking.</p>
         <div className="grid gap-2 sm:grid-cols-2">
-          {bookingMenu.filter((g) => g.needsShoot).flatMap((g) => g.options).map((o) => (
+          {bookingMenu.filter((g) => g.needsShoot).flatMap((g) => g.options).filter((o) => !o.inquiry).map((o) => (
             <label key={o.name} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
               <span>{o.name} <span className="text-mist">({o.price})</span></span>
               <span className="flex items-center gap-1">$<input name={`p:${o.name}`} inputMode="numeric" defaultValue={mine[o.name] ?? ""} placeholder={o.price.replace("$", "")} aria-label={`${c.name} price for ${o.name}`} className={`w-20 ${small}`} /></span>

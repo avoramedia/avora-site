@@ -46,29 +46,30 @@ export const clientLogos = [
   { name: "Manny", src: "/media/logos/manny.webp" },
   { name: "Diamond", src: "/media/logos/diamond.webp" },
   { name: "Jody", src: "/media/logos/jody.webp" },
+  { name: "Industry Vox", src: "/media/logos/industryvox.webp" },
+  { name: "FIFINE", src: "/media/logos/fifine.webp" },
 ];
 
 export const services = [
-  { title: "House Tours", body: "Cinematic walkthrough films with gimbal movement, graded and cut to music. Add drone or put the agent on camera.", from: "$300" },
+  { title: "House Tours", body: "Cinematic walkthrough films with gimbal movement, graded and cut to music. Add drone, and put the agent on camera.", from: "$325" },
     { title: "Monthly Content Plans", body: "A steady stream of reels every month for agents and businesses, with a quarterly brand video on Pro.", from: "$750/mo" },
   { title: "Agent on Camera", body: "Put yourself in the tour. Intros and walk-and-talks that build your personal brand with every listing.", from: "$400" },
-  { title: "Brand Content", body: "Content and commercials for local businesses. Start with a try-it video, credited to your first month on a plan.", from: "$250" },
+  { title: "Brand Content", body: "Content and commercials for local businesses. Start with a try-it video, credited to your first month on a plan.", from: "$325" },
 ];
 
 export type Pkg = { name: string; price: string; tagline: string; items: string[]; featured?: boolean };
 
-// House tours (bookable online). Homes over ~4,000 sq ft add $75.
+// House tours (bookable online).
 export const packages: Pkg[] = [
-  { name: "Walkthrough", price: "$300", tagline: "The cinematic tour.", items: ["Cinematic walkthrough film", "Gimbal movement, graded and cut to music", "Horizontal for MLS and YouTube"] },
+  { name: "Walkthrough", price: "$325", tagline: "The cinematic tour.", items: ["Cinematic walkthrough film", "Gimbal movement, graded and cut to music", "Horizontal for MLS and YouTube", "Delivered in 2 to 4 days"] },
   { name: "Walkthrough + Drone", price: "$400", tagline: "Show the lot and the neighborhood.", items: ["Everything in Walkthrough", "Drone aerials of the home and area"] },
-  { name: "Walkthrough + Agent", price: "$400", tagline: "Put your face on the listing.", items: ["Everything in Walkthrough", "Agent on camera intro and walk-and-talk"] },
   { name: "Walkthrough + Agent + Drone", price: "$475", tagline: "The complete listing film.", featured: true, items: ["Everything in Walkthrough", "Agent on camera", "Drone aerials"] },
 ];
 export const largeHomeFee = { threshold: "4,000 sq ft", price: "+$75" };
 
 export const singleVideos = [
   { name: "Signature Reel", price: "$325", note: "+$100 with drone" },
-  { name: "Try-it Video (new businesses)", price: "$250", note: "Credited to your first month if you sign up for a plan" },
+  { name: "Try-it Video (new businesses)", price: "Contact us", note: "Credited to your first month if you sign up for a plan" },
 ];
 
 export const monthlyPlans = [
@@ -89,9 +90,9 @@ export const steps = [
 
 export const faqs = [
   { q: "How do I book?", a: "Use Book a Shoot, pick a package and an open time. Repeat clients can book from their portal in a few taps." },
-  { q: "How fast is delivery?", a: "You can track every project in your portal, and we email you the moment your files are ready." },
+  { q: "How fast is delivery?", a: "Usually 2 to 4 days after the shoot. You can track every project in your portal, and we email you the moment your files are ready." },
   { q: "How do I get my files?", a: "Everything is delivered to your private client portal. Watch, download single files or everything at once." },
-  { q: "Do you work with businesses, not just agents?", a: "Yes. Monthly plans and reels are for agents and businesses alike. New businesses can start with a $250 try-it video." },
+  { q: "Do you work with businesses, not just agents?", a: "Yes. Monthly plans and reels are for agents and businesses alike. New businesses can start with a try-it video. Get in touch and we'll plan it with you." },
   { q: "Do you offer revisions?", a: "Yes. Request changes right from your portal, with timestamps, and we'll take care of them." },
   { q: "What areas do you serve?", a: "Maryland and the surrounding region. We travel for larger projects." },
   { q: "What should the home look like on shoot day?", a: "Show-ready: lights on, counters clear, cars out of the driveway. We send a prep checklist when you book." },
@@ -111,7 +112,7 @@ export const booking = {
   home: null as null | { label: string; lat: number; lon: number },
   // How long each shoot blocks your calendar (minutes): 1.5 hours base, more for drone / agent on camera. Big homes add largeHomeMinutes.
   shootMinutes: {
-    "Walkthrough": 90, "Walkthrough + Drone": 120, "Walkthrough + Agent": 120, "Walkthrough + Agent + Drone": 150,
+    "Walkthrough": 90, "Walkthrough + Drone": 120, "Walkthrough + Agent + Drone": 150,
     "Signature Reel": 90, "Signature Reel + Drone": 120, "Try-it Video (new businesses)": 90,
   } as Record<string, number>,
   defaultShootMinutes: 90,
@@ -121,7 +122,7 @@ export const booking = {
 };
 
 // Booking menu: content types first, then the specific option (a dropdown) inside each type.
-export type BookOption = { name: string; price: string };
+export type BookOption = { name: string; price: string; inquiry?: boolean }; // inquiry: a request with no price or time picked
 export type BookCategory = { key: string; title: string; blurb: string; needsShoot: boolean; askSize?: boolean; inquiry?: boolean; options: BookOption[]; note?: string };
 
 export const bookingMenu: BookCategory[] = [
@@ -131,7 +132,7 @@ export const bookingMenu: BookCategory[] = [
     options: [
       { name: "Signature Reel", price: "$325" },
       { name: "Signature Reel + Drone", price: "$425" },
-      { name: "Try-it Video (new businesses)", price: "$250" },
+      { name: "Try-it Video (new businesses)", price: "Contact us", inquiry: true },
     ], note: "New business? The try-it video is credited to your first month if you sign up for a monthly plan." },
   { key: "plans", title: "Monthly Content", blurb: "Reels every month for agents and businesses. 3-month minimum.", needsShoot: false, inquiry: true,
     options: [{ name: "Monthly content", price: `Starting at ${monthlyFrom.price}${monthlyFrom.per}` }], note: "Tell us about your brand and goals. We'll reply with a plan that fits." },

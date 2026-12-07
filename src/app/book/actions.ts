@@ -42,9 +42,10 @@ export async function createBooking(_: BookState, form: FormData): Promise<BookS
   const category = bookingMenu.find((c) => c.options.some((o) => o.name === pkg));
   if (!category) return { ok: false, message: "Choose what you'd like to book." };
   if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, message: "Add your name and a valid email." };
-  if (category.needsShoot && address.length < 5) return { ok: false, message: category.askSize ? "Add the property address." : "Add where we're shooting." };
+  const shoot = category.needsShoot && !category.options.find((o) => o.name === pkg)?.inquiry;
+  if (shoot && address.length < 5) return { ok: false, message: category.askSize ? "Add the property address." : "Add where we're shooting." };
   let when: Date | null = null;
-  if (category.needsShoot) {
+  if (shoot) {
     when = new Date(slot);
     if (isNaN(when.getTime()) || when.getTime() < Date.now() + booking.minNoticeHours * 3600_000) return { ok: false, message: "Pick an open time." };
   }

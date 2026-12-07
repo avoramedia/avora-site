@@ -49,8 +49,8 @@ export function ServicesTabs({ menu, details }: { menu: BookCategory[]; details:
                     {details[o.name] && <p className="text-sm text-mist">{details[o.name].join(" · ")}</p>}
                   </div>
                   <div className="flex items-center gap-4">
-                    <span className="display whitespace-nowrap text-3xl">{o.price}</span>
-                    <Link href={`/book?package=${encodeURIComponent(o.name.toLowerCase())}`} className="press shine whitespace-nowrap rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-ink">Book</Link>
+                    {!o.inquiry && <span className="display whitespace-nowrap text-3xl">{o.price}</span>}
+                    <Link href={`/book?package=${encodeURIComponent(o.name.toLowerCase())}`} className="press shine whitespace-nowrap rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-ink">{o.inquiry ? "Contact us" : "Book"}</Link>
                   </div>
                 </motion.li>
               ))}

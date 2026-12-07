@@ -4,12 +4,12 @@ import { applyCode, clientRates, codeProblem, dollars, priceFor, standardPrice }
 describe("pricing", () => {
   it("reads standard prices", () => {
     expect(dollars("$1,350")).toBe(1350);
-    expect(standardPrice("Walkthrough")).toBe(300);
+    expect(standardPrice("Walkthrough")).toBe(325);
   });
   it("uses a client's own rate until it ends", () => {
     const c = { custom_prices: { Walkthrough: 250 }, prices_until: "2027-03-31" };
     expect(priceFor("Walkthrough", clientRates(c, "2027-03-31"))).toBe(250);
-    expect(priceFor("Walkthrough", clientRates(c, "2027-04-01"))).toBe(300);
+    expect(priceFor("Walkthrough", clientRates(c, "2027-04-01"))).toBe(325);
     expect(priceFor("Walkthrough + Drone", clientRates(c, "2027-01-01"))).toBe(400);
   });
   it("applies codes", () => {

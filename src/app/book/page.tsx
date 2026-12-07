@@ -1,8 +1,9 @@
 import { connection } from "next/server";
-import { booking, bookingMenu } from "@/content/site";
+import { bookingMenu } from "@/content/site";
 import { BookingForm, type Me } from "./BookingForm";
 import { getViewer } from "@/lib/data";
 import { demoMode } from "@/lib/config";
+import { clientRates } from "@/lib/pricing";
 
 export const metadata = { title: "Book a shoot | Avora Media" };
 
@@ -21,7 +22,7 @@ export default async function Book({ searchParams }: { searchParams: Promise<{ p
       <p className="eyebrow">Book a shoot</p>
       <h1 className="display mt-4 text-5xl md:text-7xl">Book a <em>shoot.</em></h1>
       <p className="mt-4 max-w-xl text-mist">Pick what you need, tell us where, and choose a time. You&apos;ll get a confirmation right away and a link to your Avora client portal.</p>
-      <BookingForm menu={bookingMenu} initialType={initialType} initialOption={initialOption} sizes={booking.sizes} me={me} />
+      <BookingForm menu={bookingMenu} initialType={initialType} initialOption={initialOption} me={me} rates={clientRates(c || null)} />
     </main>
   );
 }

@@ -8,14 +8,15 @@ import { geocode } from "@/lib/geo";
 import { shootMinutes, type Appt } from "@/lib/slots";
 import { monthStart, monthTitle } from "@/lib/plan";
 import type { Busy } from "@/lib/slots";
+import { normCode, type DiscountCode } from "@/lib/pricing";
 
 export type Status = "requested" | "scheduled" | "shot" | "editing" | "delivered" | "cancelled";
-export type Client = { id: string; email: string | null; name: string; phone: string | null; brokerage: string | null; monthly_reels?: number | null; plan_since?: string | null };
+export type Client = { id: string; email: string | null; name: string; phone: string | null; brokerage: string | null; monthly_reels?: number | null; plan_since?: string | null; custom_prices?: Record<string, number> | null; prices_until?: string | null };
 export type Project = {
   id: string; client_id: string; address: string; sqft: number | null; package: string; add_ons: string[];
   status: Status; shoot_at: string | null; access_notes: string | null; drive_folder_id: string | null;
   delivered_at: string | null; created_at: string; calendar_event_id?: string | null; clients?: Client; revision_requests?: { id: string; created_at?: string }[];
-  kind?: "one_off" | "monthly"; plan_month?: string | null; reels_total?: number | null; reels_done?: number;
+  kind?: "one_off" | "monthly"; plan_month?: string | null; reels_total?: number | null; reels_done?: number; price?: number | null; discount_code?: string | null;
 };
 export type Viewer = { email: string; name: string; isAdmin: boolean; client: Client | null };
 
@@ -163,4 +164,21 @@ export async function projectForViewer(id: string): Promise<Project | null> {
     return (data as Project) ?? null;
   }
   return myProject(id);
+}
+
+// ---------- Discount codes ----------
+const demoCodes: DiscountCode[] = [{ code: "WELCOME10", percent_off: 10, amount_off: null, expires_on: null, max_uses: null, uses: 0, active: true }];
+
+export async function findCode(raw: string): Promise<DiscountCode | null> {
+  const code = normCode(raw);
+  if (!code) return null;
+  if (demoMode) return demoCodes.find((c) => c.code === code) ?? null;
+  const { data } = await supabaseAdmin().from("discount_codes").select("*").eq("code", code).maybeSingle();
+  return (data as DiscountCode) ?? null;
+}
+
+export async function allCodes(): Promise<DiscountCode[] | null> {
+  if (demoMode) return demoCodes;
+  const { data, error } = await supabaseAdmin().from("discount_codes").select("*").order("created_at", { ascending: false });
+  return error ? null : ((data as DiscountCode[]) ?? []); // null = the discount-codes SQL hasn't been run yet
 }

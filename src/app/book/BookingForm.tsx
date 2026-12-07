@@ -1,6 +1,7 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
-import { createBooking } from "./actions";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { checkCode, createBooking, type CodeCheck } from "./actions";
+import { applyCode, fmt, type CodeTerms, type Rates } from "@/lib/pricing";
 import { DatePicker } from "./DatePicker";
 import { AddToCalendar } from "./AddToCalendar";
 import { AddressInput } from "./AddressInput";
@@ -12,7 +13,7 @@ const field = "w-full rounded-xl border border-line bg-coal px-4 py-3.5 text-bas
 
 export type Me = { name: string; email: string; phone: string; brokerage: string };
 
-export function BookingForm({ menu, initialType, initialOption, me = null }: { menu: BookCategory[]; initialType: string; initialOption: string; sizes?: string[]; me?: Me | null }) {
+export function BookingForm({ menu, initialType, initialOption, me = null, rates = {} }: { menu: BookCategory[]; initialType: string; initialOption: string; sizes?: string[]; me?: Me | null; rates?: Rates }) {
   const [state, action, pending] = useActionState(createBooking, null);
   const [type, setType] = useState(initialType);
   const cat = menu.find((c) => c.key === type);
@@ -50,6 +51,18 @@ export function BookingForm({ menu, initialType, initialOption, me = null }: { m
     return () => { live = false; clearTimeout(t); };
   }, [cat?.needsShoot, option, address, large, coords, retry]);
   const chosen = cat?.options.find((o) => o.name === option);
+  // Price shown: the client's own rate when they have one, then any discount code.
+  const priceText = (o: { name: string; price: string }) => (rates[o.name] != null ? fmt(rates[o.name]) : o.price);
+  const [codeInput, setCodeInput] = useState("");
+  const [code, setCode] = useState<CodeTerms | null>(null);
+  const [codeMsg, setCodeMsg] = useState<CodeCheck | null>(null);
+  const [checking, startCheck] = useTransition();
+  const listPrice = chosen ? (rates[chosen.name] ?? (/^\$[\d,]+$/.test(chosen.price) ? Number(chosen.price.replace(/[$,]/g, "")) : null)) : null;
+  const finalPrice = listPrice != null ? applyCode(listPrice, code) : null;
+  const apply = () => startCheck(async () => {
+    const r = await checkCode(codeInput);
+    setCodeMsg(r); setCode(r.ok ? r.terms : null);
+  });
 
   const pickType = (c: BookCategory) => { setType(c.key); setOption(c.options[0].name); setSlot(""); };
   const ready = !!cat && !!chosen && (!cat.needsShoot || !!slot);
@@ -89,10 +102,11 @@ export function BookingForm({ menu, initialType, initialOption, me = null }: { m
             <label htmlFor="package" className="mb-2 block text-sm text-mist">{cat.key === "real-estate" ? "House tour" : cat.key === "plans" ? "Plan" : "Option"}</label>
             <div className="flex flex-col gap-3 md:flex-row md:items-center">
               <Select id="package" name="package" value={option} onChange={setOption} size="lg" className="md:flex-1"
-                options={cat.options.map((o) => ({ value: o.name, label: o.name, hint: o.price }))} />
-              {chosen && <Price text={chosen.price} />}
+                options={cat.options.map((o) => ({ value: o.name, label: o.name, hint: priceText(o) }))} />
+              {chosen && <Price text={finalPrice != null ? fmt(finalPrice) : chosen.price} was={finalPrice != null && finalPrice !== dollarsOf(chosen.price) ? chosen.price : undefined} />}
             </div>
             {cat.note && <p className="mt-3 text-sm text-mist">{cat.note}</p>}
+            {chosen && rates[chosen.name] != null && <p className="mt-3 text-sm text-emerald-300">✓ Your rate as a returning client.</p>}
           </div>
         )}
       </fieldset>
@@ -136,12 +150,25 @@ export function BookingForm({ menu, initialType, initialOption, me = null }: { m
           <div><label htmlFor="email" className="mb-2 block text-sm text-mist">Email</label><input id="email" name="email" type="email" required autoComplete="email" defaultValue={me?.email} className={field} /></div>
           <div><label htmlFor="phone" className="mb-2 block text-sm text-mist">Phone</label><input id="phone" name="phone" type="tel" autoComplete="tel" defaultValue={me?.phone} className={field} /></div>
           <div className={cat.askSize ? "" : "md:col-span-2"}><label htmlFor="brokerage" className="mb-2 block text-sm text-mist">{cat.askSize ? "Brokerage (optional)" : "Business or brokerage (optional)"}</label><input id="brokerage" name="brokerage" autoComplete="organization" defaultValue={me?.brokerage} className={field} /></div>
+          {cat.needsShoot && (
+            <div className="md:col-span-2">
+              <label htmlFor="code" className="mb-2 block text-sm text-mist">Discount code (optional)</label>
+              <div className="flex gap-2">
+                <input id="code" value={codeInput} onChange={(e) => { setCodeInput(e.target.value.toUpperCase()); if (code || codeMsg) { setCode(null); setCodeMsg(null); } }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (codeInput.trim()) apply(); } }}
+                  autoComplete="off" spellCheck={false} className={`${field} uppercase md:max-w-xs`} />
+                {codeInput.trim() && !code && <button type="button" onClick={apply} disabled={checking} className="press rounded-full border border-line px-5 text-sm hover:border-silver disabled:opacity-60">{checking ? "…" : "Apply"}</button>}
+              </div>
+              <input type="hidden" name="code" value={code?.code ?? ""} />
+              {codeMsg && <p role="status" className={`mt-2 text-sm ${codeMsg.ok ? "text-emerald-300" : "text-red-300"}`}>{codeMsg.ok ? `✓ ${codeMsg.terms.code} applied: ${codeMsg.label}.` : codeMsg.message}</p>}
+            </div>
+          )}
           <div className="md:col-span-2"><label htmlFor="notes" className="mb-2 block text-sm text-mist">{cat.askSize ? "Access notes (lockbox, gate code, pets)" : "Anything we should know?"}</label><textarea id="notes" name="notes" rows={3} className={field} /></div>
         </fieldset>
       )}
 
       <div className="flex flex-col gap-4 border-t border-line pt-8 md:flex-row md:items-center md:justify-between">
-        <p className="text-sm text-mist">{chosen ? `${chosen.name} · ${chosen.price}` : "Choose what you'd like to book."}</p>
+        <p className="text-sm text-mist">{chosen ? `${chosen.name} · ${finalPrice != null ? fmt(finalPrice) : chosen.price}${code ? ` with ${code.code}` : ""}` : "Choose what you'd like to book."}</p>
         <button disabled={pending || !ready} className="press shine rounded-full bg-ivory px-10 py-4 text-sm font-medium text-ink disabled:pointer-events-none disabled:opacity-40">
           {pending ? "Booking…" : !cat ? "Choose a type to continue" : !ready ? (address.trim().length < 6 ? "Add the address to continue" : "Pick a time to continue") : cat.needsShoot ? "Confirm booking" : "Send request"}
         </button>
@@ -152,13 +179,16 @@ export function BookingForm({ menu, initialType, initialOption, me = null }: { m
 }
 
 /** "Starting at $1,000/mo" → small "Starting at" over a big "$1,000" with a small "/mo", so it fits the box. */
-function Price({ text }: { text: string }) {
+const dollarsOf = (s: string) => (/^\$[\d,]+$/.test(s) ? Number(s.replace(/[$,]/g, "")) : null);
+
+function Price({ text, was }: { text: string; was?: string }) {
   const from = text.startsWith("Starting at");
   const rest = from ? text.replace("Starting at", "").trim() : text;
   const [, amount, per] = rest.match(/^(.*?)(\/\w+)?$/) ?? [, rest, ""];
   return (
     <p className="shrink-0 whitespace-nowrap md:text-right">
       {from && <span className="block text-xs uppercase tracking-[0.2em] text-mist">Starting at</span>}
+      {was && <span className="mr-2 text-lg text-mist line-through">{was}</span>}
       <span className="display text-4xl">{amount}</span>{per && <span className="ml-1 text-base text-mist">{per}</span>}
     </p>
   );

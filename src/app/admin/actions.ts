@@ -7,7 +7,8 @@ import { createDeliveryFolder, folderIdFrom, listFolder } from "@/lib/drive";
 import { esc, sendEmail } from "@/lib/email";
 import { fromEasternLocal, shootMinutes } from "@/lib/slots";
 import { calendarEnabled, createEvent, deleteEvent, lastCalendarError, moveEvent } from "@/lib/calendar";
-import { booking } from "@/content/site";
+import { booking, bookableNames } from "@/content/site";
+import { normCode } from "@/lib/pricing";
 import { monthStart, monthTitle } from "@/lib/plan";
 
 const STATUSES: Status[] = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
@@ -271,4 +272,59 @@ export async function deleteProject(id: string, _: unknown, __?: FormData) {
   if (p?.calendar_event_id) await deleteEvent(p.calendar_event_id);
   revalidatePath("/admin");
   return { ok: true, message: "Deleted. The Drive folder is still there if you need the files." };
+}
+
+// ---------- Pricing: discount codes and client rates ----------
+const SQL_HINT = "Run the pricing SQL in Supabase first (I sent it in the chat).";
+
+/** Creates a discount code: a percent or a dollar amount off, with an optional last day and use limit. */
+export async function createCode(_: unknown, form: FormData) {
+  await requireAdmin();
+  const code = normCode(String(form.get("code") ?? ""));
+  const kind = String(form.get("kind") ?? "percent");
+  const value = Number(String(form.get("value") ?? "").replace(/[^\d]/g, ""));
+  const expires = String(form.get("expires") ?? "").trim() || null;
+  const maxRaw = String(form.get("max") ?? "").trim();
+  const max = maxRaw ? Number(maxRaw) : null;
+  if (!/^[A-Z0-9_-]{2,30}$/.test(code)) return { ok: false, message: "Codes are 2-30 letters or numbers, like SPRING25." };
+  if (!value || (kind === "percent" && value > 100)) return { ok: false, message: kind === "percent" ? "Percent off should be 1 to 100." : "Add the dollars off." };
+  if (max !== null && (!Number.isInteger(max) || max < 1)) return { ok: false, message: "Max uses should be a number like 10, or blank." };
+  if (demoMode) return { ok: true, message: `${code} created (preview mode, nothing stored).` };
+  const { error } = await supabaseAdmin().from("discount_codes").insert({
+    code, percent_off: kind === "percent" ? value : null, amount_off: kind === "amount" ? value : null, expires_on: expires, max_uses: max,
+  });
+  if (error) return { ok: false, message: /duplicate|unique/.test(error.message) ? `${code} already exists.` : /discount_codes/.test(error.message) ? SQL_HINT : "Couldn't save. Try again." };
+  revalidatePath("/admin");
+  return { ok: true, message: `${code} is live.` };
+}
+
+export async function setCodeActive(code: string, active: boolean) {
+  await requireAdmin();
+  if (demoMode) return;
+  await supabaseAdmin().from("discount_codes").update({ active }).eq("code", code);
+  revalidatePath("/admin");
+}
+
+export async function deleteCode(code: string) {
+  await requireAdmin();
+  if (demoMode) return;
+  await supabaseAdmin().from("discount_codes").delete().eq("code", code);
+  revalidatePath("/admin");
+}
+
+/** A client's own prices (blank = standard price) and the last day they apply (blank = no end). */
+export async function updatePrices(id: string, _: unknown, form: FormData) {
+  await requireAdmin();
+  const prices: Record<string, number> = {};
+  for (const name of bookableNames) {
+    const raw = String(form.get(`p:${name}`) ?? "").replace(/[^\d]/g, "");
+    if (raw) prices[name] = Number(raw);
+  }
+  const until = String(form.get("until") ?? "").trim() || null;
+  if (demoMode) return { ok: true, message: "Saved (preview mode, nothing stored)." };
+  const { error } = await supabaseAdmin().from("clients").update({ custom_prices: prices, prices_until: Object.keys(prices).length ? until : null }).eq("id", id);
+  if (error) return { ok: false, message: /custom_prices|prices_until/.test(error.message) ? SQL_HINT : "Couldn't save. Try again." };
+  revalidatePath("/admin");
+  const n = Object.keys(prices).length;
+  return { ok: true, message: n ? `Saved ${n} custom ${n === 1 ? "price" : "prices"}. They see them when signed in.` : "Back to standard prices." };
 }

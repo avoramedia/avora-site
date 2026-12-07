@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { addToCalendar, cancelShoot, deleteProject, revisionDelivered, setReels, updateProject } from "./actions";
 import { useTransition } from "react";
 import { inRevision, openRevisions } from "@/lib/revision";
+import { fmt } from "@/lib/pricing";
 import type { Project } from "@/lib/data";
 import { toEasternLocal } from "@/lib/slots";
 import { fmtDate } from "@/components/portal/Status";
@@ -44,7 +45,7 @@ export function ProjectRow({ p }: { p: Project }) {
           </span>
           {monthly && <span className="ml-2 inline-flex rounded-full bg-sky-300/10 px-3 py-1 text-xs text-sky-100">🔁 Monthly</span>}
           <p className="mt-3 text-xl font-semibold leading-tight tracking-tight">{p.address}</p>
-          <p className="mt-1 text-sm text-mist">{p.clients?.name} · {p.package}{p.add_ons.length ? ` + ${p.add_ons.join(", ")}` : ""}</p>
+          <p className="mt-1 text-sm text-mist">{p.clients?.name} · {p.package}{p.add_ons.length ? ` + ${p.add_ons.join(", ")}` : ""}{p.price != null ? ` · ${fmt(p.price)}` : ""}{p.discount_code ? ` (${p.discount_code})` : ""}</p>
           <p className="text-xs text-mist/80">{p.clients?.email ?? "No email yet"}{p.clients?.phone ? ` · ${p.clients.phone}` : ""}</p>
           {p.access_notes && <p className="mt-2 rounded-xl bg-ink/60 px-3 py-2 text-xs text-silver">📝 {p.access_notes}</p>}
         </div>

@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
-import { allClients, allProjects, getViewer } from "@/lib/data";
+import { allClients, allCodes, allProjects, getViewer } from "@/lib/data";
+import { Discounts } from "./Discounts";
 import { Clients } from "./Clients";
 import { demoMode, driveEnabled } from "@/lib/config";
 import { bookingMenu } from "@/content/site";
@@ -22,7 +23,7 @@ export default async function Admin() {
   const v = await getViewer();
   if (!v) redirect("/portal/login");
   if (!v.isAdmin) notFound();
-  const [all, cal, clients] = await Promise.all([allProjects(), demoMode ? null : calendarCheck(), allClients()]);
+  const [all, cal, clients, codes] = await Promise.all([allProjects(), demoMode ? null : calendarCheck(), allClients(), allCodes()]);
   const linked = new Set(all.map((p) => p.drive_folder_id).filter(Boolean) as string[]);
   const old: Unlinked[] | null = demoMode
     ? [{ id: "f1", name: "1161 Green Holly", group: "Jody Buck" }, { id: "f2", name: "127 Cresston", group: "Jody Buck" }, { id: "f3", name: "88 Main St", group: null }]
@@ -72,6 +73,7 @@ export default async function Admin() {
           ]} />
           {old && <OldProjects folders={old} />}
           <Clients clients={clients} />
+          <Discounts codes={codes} />
           <SetPassword />
         </div>
         <p className="mt-8 max-w-2xl text-sm text-mist">New bookings get their own Drive folder automatically (Avora Deliveries / client / address / Video). To deliver: drop the finals in, set status to Delivered and save. The client gets an email with a link to their gallery.</p>

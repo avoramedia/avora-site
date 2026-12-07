@@ -64,7 +64,10 @@ async function google(q: string, apiKey: string): Promise<Suggestion[]> {
     });
     if (!r.ok) { console.error("[address] google", r.status, await r.text().catch(() => "")); return []; }
     const j = (await r.json()) as { suggestions?: { placePrediction?: { text?: { text?: string } } }[] };
-    return (j.suggestions ?? []).map((x) => x.placePrediction?.text?.text?.replace(/, USA$/, "")).filter((t): t is string => !!t).slice(0, 6).map((label) => ({ label }));
+    const labels = (j.suggestions ?? []).map((x) => x.placePrediction?.text?.text?.replace(/, USA$/, "")).filter((t): t is string => !!t);
+    // Avora shoots in Maryland: list Maryland matches first, then anything else.
+    const md = (t: string) => /, (MD|Maryland)\b/.test(t);
+    return [...labels.filter(md), ...labels.filter((t) => !md(t))].slice(0, 6).map((label) => ({ label }));
   } catch (e) {
     console.error("[address] google", e);
     return [];

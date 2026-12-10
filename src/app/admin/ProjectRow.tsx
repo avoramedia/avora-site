@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { addToCalendar, cancelShoot, deleteProject, revisionDelivered, setReels, updateProject } from "./actions";
+import { addToCalendar, cancelShoot, deleteProject, revisionDelivered, setPaid, setReels, updateProject } from "./actions";
 import { useTransition } from "react";
 import { inRevision, openRevisions } from "@/lib/revision";
 import { fmt } from "@/lib/pricing";
@@ -107,6 +107,7 @@ export function ProjectRow({ p }: { p: Project }) {
           )}
         </div>
       </div>
+      <Payment p={p} onEdit={() => setDirty(true)} />
       {deleted?.message && !deleted.ok && <p role="status" className="mt-3 text-sm text-red-300">{deleted.message}</p>}
       {cancelled?.message && <p role="status" className={`mt-3 text-sm ${cancelled.ok ? "text-silver" : "text-red-300"}`}>{cancelled.message}</p>}
       {rev?.message && <p role="status" className={`mt-3 text-sm ${rev.ok ? "text-emerald-200" : "text-red-300"}`}>{rev.message}</p>}
@@ -142,6 +143,44 @@ function Reels({ p }: { p: Project }) {
         <span className="text-sm">{done >= total ? `All ${total} done ✓` : `${done} of ${total} done`}</span>
       </div>
       {msg && !msg.ok && <p className="text-xs text-red-300">{msg.message}</p>}
+    </div>
+  );
+}
+
+/**
+ * Paid switch + Wave invoice link. Unpaid delivered work is locked in the client's portal (no playing, no downloads)
+ * and shows a Pay invoice button. Flipping to Paid unlocks it right away and emails the client. The invoice link is
+ * saved with the row's Save button; the switch saves on its own.
+ */
+function Payment({ p, onEdit }: { p: Project; onEdit: () => void }) {
+  const [paid, setPaidState] = useState(p.paid_at !== null);
+  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, start] = useTransition();
+  const flip = () => {
+    const next = !paid;
+    setPaidState(next);
+    start(async () => {
+      const r = await setPaid(p.id, next);
+      setMsg(r);
+      if (!r.ok) setPaidState(!next);
+    });
+  };
+  const delivered = p.status === "delivered" || (p.kind === "monthly" && (p.reels_done ?? 0) > 0);
+  return (
+    <div className="mt-4 flex flex-wrap items-end gap-4 border-t border-line/70 pt-4">
+      <div>
+        <span className="mb-1 block text-xs text-mist">Invoice</span>
+        <button type="button" role="switch" aria-checked={paid} onClick={flip} disabled={pending}
+          className={`flex h-10 items-center gap-3 rounded-full border px-4 text-sm transition-colors disabled:opacity-60 ${paid ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-100" : "border-amber-300/40 bg-amber-300/10 text-amber-100"}`}>
+          <span className={`relative h-5 w-9 rounded-full transition-colors ${paid ? "bg-emerald-300/80" : "bg-ivory/15"}`}>
+            <span className={`absolute top-0.5 size-4 rounded-full bg-ivory transition-all ${paid ? "left-[1.125rem]" : "left-0.5"}`} />
+          </span>
+          {pending ? "Saving…" : paid ? "Paid · files open" : delivered ? "Unpaid · locked" : "Unpaid · locks on delivery"}
+        </button>
+      </div>
+      <label className="min-w-[16rem] flex-1"><span className="mb-1 block text-xs text-mist">Wave invoice link (shows a Pay invoice button)</span>
+        <input name="invoice" defaultValue={p.invoice_url ?? ""} onChange={onEdit} placeholder="https://… from Wave" inputMode="url" className={`${field} w-full`} /></label>
+      {msg && <p role="status" className={`w-full text-sm ${msg.ok ? "text-emerald-200" : "text-red-300"}`}>{msg.message}</p>}
     </div>
   );
 }

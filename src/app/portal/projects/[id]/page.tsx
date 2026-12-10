@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getViewer, projectForViewer, projectFiles, revisionsFor, scriptsFor } from "@/lib/data";
+import { hasFiles, isLocked } from "@/lib/paid";
 import { Scripts } from "@/components/portal/Scripts";
 import { demoMode, env } from "@/lib/config";
 import { signedFileLink } from "@/lib/fileLink";
@@ -27,9 +28,17 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const revisions = await revisionsFor(p.id, viewer.isAdmin);
   const scripts = p.kind === "monthly" ? await scriptsFor(p.id) : [];
 
+  // Unpaid: the client (and Drew's client view) gets no file links at all. The file routes refuse them too.
+  const locked = isLocked(p) && hasFiles(p);
+  const lockedForViewer = locked && !viewer.isAdmin;
   let groups: GalleryGroup[] = [];
   let filesError = false;
-  try {
+  let lockedCounts = { films: 0, photos: 0 };
+  if (lockedForViewer) {
+    const raw = await projectFiles(p).catch(() => []);
+    const all = raw.flatMap((g) => g.files);
+    lockedCounts = { films: all.filter((f) => f.mimeType.startsWith("video/")).length, photos: all.filter((f) => f.mimeType.startsWith("image/")).length };
+  } else try {
     const raw = await projectFiles(p);
     // Signed /files/ links are served by the Worker straight from Drive (see src/lib/fileLink.ts).
     const secret = env.supabaseService;
@@ -78,7 +87,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       )}
 
       <section className="mt-16">
-        {p.status !== "delivered" && !(p.kind === "monthly" && (p.reels_done ?? 0) > 0) ? (
+        {lockedForViewer ? (
+          <Locked invoiceUrl={p.invoice_url ?? null} films={lockedCounts.films} photos={lockedCounts.photos} preview={preview} />
+        ) : !hasFiles(p) ? (
           <div className="rounded-2xl border border-line bg-coal p-8">
             <h2 className="text-xl">Your files will appear here</h2>
             <p className="mt-2 max-w-lg text-mist">As soon as your photos and films are ready, they show up on this page and we email you. We email you the moment they are ready.</p>
@@ -86,7 +97,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         ) : filesError ? (
           <p className="rounded-2xl border border-line p-8 text-mist">We couldn&apos;t load your files right now. Refresh in a moment, or email drew@avoramedia.co.</p>
         ) : (
+          <>
+          {locked && <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-amber-300/10 px-4 py-2 text-sm text-amber-100">🔒 Not marked paid yet. The client sees these files locked.</p>}
           <Gallery groups={groups} title={p.address} projectId={p.id} notes={revisions} canComment={!viewer.isAdmin && !preview} />
+          </>
         )}
       </section>
 
@@ -97,7 +111,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <h2 className="text-xl">Change requests{revisions.length ? ` · ${revisions.length}` : ""}</h2>
           {revisions.length ? <RevisionList items={revisions} /> : <p className="mt-2 text-mist">No change requests from the client yet.</p>}
         </section>
-      ) : (p.status === "delivered" || (p.kind === "monthly" && (p.reels_done ?? 0) > 0)) && (
+      ) : hasFiles(p) && !lockedForViewer && (
         <section className="mt-20 max-w-2xl">
           <h2 className="text-xl">Need a change?</h2>
           <p className="mt-2 text-mist">Each film includes one round of revisions. Easiest way: pause a film where you want a change and tap <b className="text-ivory">Add a note</b>. Your note is pinned to that moment. For anything general, write it here.</p>
@@ -109,3 +123,23 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   );
 }
 
+
+/** What a client sees on delivered work that isn't paid yet: no player, no downloads, and a way to pay. */
+function Locked({ invoiceUrl, films, photos, preview }: { invoiceUrl: string | null; films: number; photos: number; preview: boolean }) {
+  const what = [films && `${films} ${films === 1 ? "film" : "films"}`, photos && `${photos} ${photos === 1 ? "photo" : "photos"}`].filter(Boolean).join(" and ");
+  return (
+    <div className="rounded-2xl border border-line bg-coal p-8">
+      <p className="text-3xl" aria-hidden>🔒</p>
+      <h2 className="mt-3 text-xl">{what ? `Your ${what} ${films + photos === 1 ? "is" : "are"} ready` : "Your files are ready"}</h2>
+      <p className="mt-2 max-w-lg text-mist">Unlocks once your invoice is paid. We&apos;ll email you the moment it&apos;s unlocked.</p>
+      <div className="mt-6 flex flex-wrap items-center gap-4">
+        {invoiceUrl ? (
+          <a href={invoiceUrl} target="_blank" rel="noreferrer" className="press rounded-full bg-ivory px-6 py-3 font-medium text-ink">Pay invoice ↗</a>
+        ) : (
+          <p className="text-sm text-mist">{preview ? "Add the invoice link in Admin to show a Pay invoice button here." : "Your invoice is on its way by email."}</p>
+        )}
+        <a href="mailto:drew@avoramedia.co" className="text-sm text-mist underline underline-offset-4 hover:text-ivory">Questions? Email Drew</a>
+      </div>
+    </div>
+  );
+}

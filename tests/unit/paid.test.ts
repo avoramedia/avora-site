@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanInvoiceUrl, hasFiles, isLocked } from "@/lib/paid";
+import { cleanInvoiceUrl, hasFiles, isLocked, safeNext } from "@/lib/paid";
 
 describe("paid lock", () => {
   it("locks only projects explicitly not paid", () => {
@@ -17,5 +17,12 @@ describe("paid lock", () => {
     expect(cleanInvoiceUrl("https://next.waveapps.com/abc/invoices/123")).toBe("https://next.waveapps.com/abc/invoices/123");
     expect(cleanInvoiceUrl("javascript:alert(1)")).toBe(false);
     expect(cleanInvoiceUrl("not a link")).toBe(false);
+  });
+  it("only sends sign-ins on to a portal project", () => {
+    expect(safeNext("/portal/projects/0b1c-22")).toBe("/portal/projects/0b1c-22");
+    expect(safeNext("//evil.com")).toBeNull();
+    expect(safeNext("https://evil.com/portal/projects/x")).toBeNull();
+    expect(safeNext("/portal/projects/x/../../admin")).toBeNull();
+    expect(safeNext(undefined)).toBeNull();
   });
 });

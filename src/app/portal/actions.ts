@@ -1,5 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { safeNext } from "@/lib/paid";
 import { revalidatePath } from "next/cache";
 import { esc, sendEmail } from "@/lib/email";
 import { clock } from "@/components/portal/clock";
@@ -15,6 +17,9 @@ export async function sendLoginLink(_: unknown, form: FormData) {
   const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: `${env.siteUrl}/auth/callback`, shouldCreateUser: true } });
   if (error?.code === "over_email_send_rate_limit") return { ok: false, email, message: "A link was sent a moment ago. Use the newest email, or wait a minute and try again." };
   if (error) return { ok: false, message: "We couldn't send the link. Try again in a minute." };
+  // A direct project link (e.g. from Drew's email): after signing in, land on that project instead of the list.
+  const next = safeNext(String(form.get("next") ?? ""));
+  if (next) (await cookies()).set("avora_next", next, { path: "/", httpOnly: true, sameSite: "lax", secure: true, maxAge: 3600 });
   return { ok: true, email, message: `Check ${email} for your sign-in link.` };
 }
 

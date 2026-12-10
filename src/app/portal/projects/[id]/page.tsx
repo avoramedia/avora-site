@@ -17,7 +17,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   await connection();
   const { id } = await params;
   const signedIn = await getViewer();
-  if (!signedIn) redirect("/portal/login");
+  if (!signedIn) redirect(`/portal/login?next=${encodeURIComponent(`/portal/projects/${id}`)}`);
   // Admins: ?view=client shows the page exactly the way the client sees it (read-only).
   const sp = await searchParams;
   const preview = signedIn.isAdmin && sp.view === "client"; // read-only look at the client's page
@@ -92,7 +92,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         ) : !hasFiles(p) ? (
           <div className="rounded-2xl border border-line bg-coal p-8">
             <h2 className="text-xl">Your files will appear here</h2>
-            <p className="mt-2 max-w-lg text-mist">As soon as your photos and films are ready, they show up on this page and we email you. We email you the moment they are ready.</p>
+            <p className="mt-2 max-w-lg text-mist">As soon as your photos and films are ready, they show up on this page and we email you.</p>
           </div>
         ) : filesError ? (
           <p className="rounded-2xl border border-line p-8 text-mist">We couldn&apos;t load your files right now. Refresh in a moment, or email drew@avoramedia.co.</p>

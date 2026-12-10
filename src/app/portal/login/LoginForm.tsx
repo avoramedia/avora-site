@@ -7,7 +7,7 @@ import { AdminLogin } from "./AdminLogin";
 type State = { ok: boolean; message: string; email?: string } | null;
 
 /** Email-link sign in. Once the link is sent, the page turns into clear next steps. */
-export function LoginForm({ demo, expired }: { demo: boolean; expired: boolean }) {
+export function LoginForm({ demo, expired, next }: { demo: boolean; expired: boolean; next?: string | null }) {
   const [state, action, pending] = useActionState<State, FormData>(sendLoginLink, null);
   const [again, setAgain] = useState(false);
   const sent = state?.ok && !again;
@@ -22,6 +22,7 @@ export function LoginForm({ demo, expired }: { demo: boolean; expired: boolean }
           {demo && <p className="mt-4 rounded-lg border border-line px-3 py-2 text-sm text-mist">Sample mode: the portal isn&apos;t connected to its database yet, so you&apos;ll see example projects.</p>}
           {expired && <p role="alert" className="mt-4 text-red-300">That link didn&apos;t work or has expired. Send yourself a new one below.</p>}
           <form action={(f) => { setAgain(false); action(f); }} className="mt-10 space-y-4">
+            {next && <input type="hidden" name="next" value={next} />}
             <label htmlFor="email" className="block text-sm text-mist">Email</label>
             <input id="email" name="email" type="email" required autoComplete="email" placeholder="you@brokerage.com" defaultValue={state?.email}
               className="w-full rounded-xl border border-line bg-coal px-4 py-4 text-base outline-none transition-colors focus:border-silver" />

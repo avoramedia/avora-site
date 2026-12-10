@@ -180,7 +180,23 @@ function Payment({ p, onEdit }: { p: Project; onEdit: () => void }) {
       </div>
       <label className="min-w-[16rem] flex-1"><span className="mb-1 block text-xs text-mist">Wave invoice link (shows a Pay invoice button)</span>
         <input name="invoice" defaultValue={p.invoice_url ?? ""} onChange={onEdit} placeholder="https://… from Wave" inputMode="url" className={`${field} w-full`} /></label>
+      <CopyLink id={p.id} />
       {msg && <p role="status" className={`w-full text-sm ${msg.ok ? "text-emerald-200" : "text-red-300"}`}>{msg.message}</p>}
     </div>
+  );
+}
+
+/** Copies the client's direct link to this project (for Drew's own emails). Signed-out clients sign in, then land here. */
+function CopyLink({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const url = `${window.location.origin}/portal/projects/${id}`;
+    try { await navigator.clipboard.writeText(url); } catch { window.prompt("Copy this link", url); return; }
+    setCopied(true); setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <button type="button" onClick={copy} className="h-10 rounded-full border border-line px-4 text-sm text-mist hover:border-ivory hover:text-ivory">
+      {copied ? "Copied ✓" : "🔗 Copy client link"}
+    </button>
   );
 }

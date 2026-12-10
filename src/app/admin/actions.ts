@@ -1,10 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { demoMode, env } from "@/lib/config";
+import { demoMode } from "@/lib/config";
 import { getViewer, type Status } from "@/lib/data";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { createDeliveryFolder, folderIdFrom, listFolder } from "@/lib/drive";
-import { esc, sendEmail } from "@/lib/email";
 import { fromEasternLocal, shootMinutes } from "@/lib/slots";
 import { calendarEnabled, createEvent, deleteEvent, lastCalendarError, moveEvent } from "@/lib/calendar";
 import { booking, bookableNames } from "@/content/site";
@@ -62,7 +61,6 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   const { error } = await db.from("projects").update(patch).eq("id", id);
   if (error) return { ok: false, message: /invoice_url/.test(error.message) ? PAID_SQL_HINT : "Save failed." };
   const unpaid = before?.paid_at === null; // undefined = paid SQL not run yet: nothing is locked
-  const invoice = invoiceUrl !== undefined ? invoiceUrl : (before?.invoice_url as string | null | undefined) ?? null;
 
   const client = (before?.clients as unknown as { email: string | null; name: string } | null) ?? null;
   let calendarFailed = false;
@@ -78,43 +76,26 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
     else calendarFailed = true;
   }
   const justDelivered = status === "delivered" && before?.status !== "delivered";
-  if (client?.email && redeliver) {
-    await sendEmail(client.email, `Your revision is ready: ${before!.address}`,
-      `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your changes for <b>${esc(before!.address)}</b> are done.</p><p><a href="${env.siteUrl}/portal/projects/${id}">See the updated files</a></p><p>Avora Media</p>`);
-  }
-  if (client?.email && justDelivered) {
-    await sendEmail(client.email, `Your files are ready: ${before!.address}`, unpaid
-      ? `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready. They unlock in your portal once your invoice is paid.</p><p>${invoice ? `<a href="${esc(invoice)}">Pay invoice</a> · ` : ""}<a href="${env.siteUrl}/portal/projects/${id}">Your portal</a></p><p>We'll email you again the moment they're unlocked.</p><p>Avora Media</p>`
-      : `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">View and download in your portal</a></p><p>Avora Media</p>`);
-  }
+  // No client emails here: Drew sends "files ready" / "revision ready" himself, with the Copy client link.
   revalidatePath("/admin");
   if (calendarFailed) return { ok: false, message: `Saved, but the calendar event wasn't created. ${lastCalendarError}` };
-  if (redeliver) return { ok: true, message: client?.email ? "Revision delivered. Client emailed." : "Revision delivered." };
-  return { ok: true, message: justDelivered ? (client?.email ? `Delivered. Client emailed${unpaid ? " (locked until you mark it paid)" : ""}.` : "Delivered. No email on file, so nobody was emailed.") : "Saved." };
+  if (redeliver) return { ok: true, message: "Revision delivered. Copy the client link to let them know." };
+  return { ok: true, message: justDelivered ? `Delivered${unpaid ? ", locked until you mark it paid" : ""}. Copy the client link to let them know.` : "Saved." };
 }
 
 const PAID_SQL_HINT = "Run the paid SQL in Supabase first (supabase/paid.sql).";
 
 /**
- * Drew's manual Paid switch (Wave can't tell the site). On: the client's files unlock and, if there's something to
- * see, they get a "ready" email. Off: the files lock again. Also used to unlock early for trusted clients.
+ * Drew's manual Paid switch (Wave can't tell the site). On: the client's files unlock. Off: they lock again.
+ * Also used to unlock early for trusted clients. No email: Drew sends his own thank-you with the project link.
  */
 export async function setPaid(id: string, paid: boolean) {
   await requireAdmin();
   if (demoMode) return { ok: true, message: paid ? "Marked paid (preview mode, nothing stored)." : "Locked again (preview mode, nothing stored)." };
-  const db = supabaseAdmin();
-  const { data: p, error } = await db.from("projects").update({ paid_at: paid ? new Date().toISOString() : null }).eq("id", id)
-    .select("address, status, kind, reels_done, clients(name, email)").single();
-  if (error || !p) return { ok: false, message: error && /paid_at/.test(error.message) ? PAID_SQL_HINT : "Couldn't save. Try again." };
+  const { error } = await supabaseAdmin().from("projects").update({ paid_at: paid ? new Date().toISOString() : null }).eq("id", id);
+  if (error) return { ok: false, message: /paid_at/.test(error.message) ? PAID_SQL_HINT : "Couldn't save. Try again." };
   revalidatePath("/admin"); revalidatePath("/portal");
-  if (!paid) return { ok: true, message: "Locked. The client can't play or download these files until you mark it paid." };
-  const ready = p.status === "delivered" || (p.kind === "monthly" && (p.reels_done ?? 0) > 0);
-  const c = p.clients as unknown as { name: string; email: string | null } | null;
-  if (!ready) return { ok: true, message: "Marked paid. The files will be open as soon as you deliver them." };
-  if (!c?.email) return { ok: true, message: "Unlocked. No email on file, so nobody was emailed." };
-  await sendEmail(c.email, `Your files are unlocked: ${p.address}`,
-    `<p>Hi ${esc(c.name.split(" ")[0])},</p><p>Thanks! Your photos and films for <b>${esc(p.address)}</b> are unlocked and ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">Watch and download in your portal</a></p><p>Avora Media</p>`);
-  return { ok: true, message: "Unlocked. Client emailed that their files are ready." };
+  return { ok: true, message: paid ? "Unlocked. Use Copy client link to send them straight to it." : "Locked. The client can't play or download these files until you mark it paid." };
 }
 
 export async function addProject(_: unknown, form: FormData) {
@@ -217,13 +198,10 @@ export async function revisionDelivered(id: string, _: unknown, __?: FormData) {
   await requireAdmin();
   if (demoMode) return { ok: true, message: "Revision delivered (preview mode, nothing stored)." };
   const db = supabaseAdmin();
-  const { data: p, error } = await db.from("projects").update({ delivered_at: new Date().toISOString(), status: "delivered" }).eq("id", id).select("address, clients(name, email)").single();
+  const { data: p, error } = await db.from("projects").update({ delivered_at: new Date().toISOString(), status: "delivered" }).eq("id", id).select("id").single();
   if (error || !p) return { ok: false, message: "Couldn't save. Try again." };
-  const c = p.clients as unknown as { name: string; email: string | null } | null;
-  if (c?.email) await sendEmail(c.email, `Your revision is ready: ${p.address}`,
-    `<p>Hi ${esc(c.name.split(" ")[0])},</p><p>Your changes for <b>${esc(p.address)}</b> are done.</p><p><a href="${env.siteUrl}/portal/projects/${id}">See the updated files</a></p><p>Avora Media</p>`);
   revalidatePath("/admin");
-  return { ok: true, message: c?.email ? "Marked done. Client emailed." : "Marked done." };
+  return { ok: true, message: "Marked done. Copy the client link to let them know." };
 }
 
 /** One-tap cancel: marks the shoot cancelled and removes it from Drew's Google Calendar. No email is sent. */

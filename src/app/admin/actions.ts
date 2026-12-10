@@ -43,6 +43,9 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   const folder = folderRaw ? folderIdFrom(folderRaw) : null;
   if (folderRaw && !folder) return { ok: false, message: "That doesn't look like a Drive folder link." };
   const invoiceUrl = form.has("invoice") ? cleanInvoiceUrl(String(form.get("invoice") ?? "")) : undefined;
+  const priceRaw = form.has("price") ? String(form.get("price") ?? "").replace(/[$,\s]/g, "") : undefined;
+  const price = priceRaw === undefined ? undefined : priceRaw === "" ? null : Number(priceRaw);
+  if (price != null && (!Number.isInteger(price) || price < 1 || price > 100000)) return { ok: false, message: "Amount should be whole dollars, like 325." };
   if (invoiceUrl === false) return { ok: false, message: "The invoice link should start with https:// (copy it from Wave)." };
 
   if (folder) {
@@ -55,6 +58,7 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   const { data: before } = await db.from("projects").select("*, clients(email, name)").eq("id", id).single();
   const patch: Record<string, unknown> = { status, drive_folder_id: folder };
   if (invoiceUrl !== undefined) patch.invoice_url = invoiceUrl;
+  if (price !== undefined) patch.price = price;
   const shoot = shootLocal ? fromEasternLocal(shootLocal) : null;
   if (shoot) patch.shoot_at = shoot.toISOString();
   if ((status === "delivered" && before?.status !== "delivered") || redeliver) patch.delivered_at = new Date().toISOString();

@@ -178,7 +178,9 @@ function Payment({ p, onEdit }: { p: Project; onEdit: () => void }) {
           {pending ? "Saving…" : paid ? "Paid · files open" : delivered ? "Unpaid · locked" : "Unpaid · locks on delivery"}
         </button>
       </div>
-      <label className="min-w-[16rem] flex-1"><span className="mb-1 block text-xs text-mist">Wave invoice link (shows a Pay invoice button)</span>
+      <label className="w-32"><span className="mb-1 block text-xs text-mist">Amount (Stripe)</span>
+        <input name="price" defaultValue={p.price ?? ""} placeholder="$325" inputMode="numeric" className={`${field} w-full`} /></label>
+      <label className="min-w-[16rem] flex-1"><span className="mb-1 block text-xs text-mist">Wave invoice link (used when there&apos;s no amount)</span>
         <input name="invoice" defaultValue={p.invoice_url ?? ""} onChange={onEdit} placeholder="https://… from Wave" inputMode="url" className={`${field} w-full`} /></label>
       <CopyLink id={p.id} />
       {msg && <p role="status" className={`w-full text-sm ${msg.ok ? "text-emerald-200" : "text-red-300"}`}>{msg.message}</p>}

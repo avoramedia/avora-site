@@ -17,8 +17,11 @@ export const env = {
   calendarId: (process.env.GOOGLE_CALENDAR_ID ?? "").trim(),
   resendKey: process.env.RESEND_API_KEY ?? "",
   notifyEmail: process.env.NOTIFY_EMAIL ?? "",
+  stripeKey: (process.env.STRIPE_SECRET_KEY ?? "").trim(),
+  stripeWebhookSecret: (process.env.STRIPE_WEBHOOK_SECRET ?? "").trim(),
 };
 
 // Demo mode: no Supabase configured. The portal shows sample data so the design can be reviewed.
 export const demoMode = !env.supabaseUrl || !env.supabaseAnon;
+export const stripeEnabled = Boolean(env.stripeKey);
 export const driveEnabled = Boolean(env.saEmail && env.saKey);

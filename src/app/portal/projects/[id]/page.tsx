@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getViewer, projectForViewer, projectFiles, revisionsFor, scriptsFor } from "@/lib/data";
 import { hasFiles, isLocked } from "@/lib/paid";
+import { getCheckout } from "@/lib/stripe";
+import { markPaidFromSession } from "@/lib/payments";
+import { stripeEnabled } from "@/lib/config";
 import { Scripts } from "@/components/portal/Scripts";
 import { demoMode, env } from "@/lib/config";
 import { signedFileLink } from "@/lib/fileLink";
@@ -13,7 +16,7 @@ import { RevisionList } from "@/components/portal/RevisionList";
 import { listings } from "@/content/site";
 import { openRevisions } from "@/lib/revision";
 
-export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ as?: string; view?: string }> }) {
+export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ as?: string; view?: string; paid?: string; payerror?: string }> }) {
   await connection();
   const { id } = await params;
   const signedIn = await getViewer();
@@ -25,6 +28,15 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const viewer = preview || actAsClient ? { ...signedIn, isAdmin: false } : signedIn;
   const p = await projectForViewer(id); // clients see their own; admins see any
   if (!p) notFound();
+  // Back from Stripe checkout: ask Stripe about the session so a card payment unlocks right away (the webhook does it too).
+  let paymentPending = false;
+  if (sp.paid && p.paid_at === null && stripeEnabled) {
+    const s = await getCheckout(env.stripeKey, sp.paid).catch(() => null);
+    if (s && (s.metadata?.project_id ?? s.client_reference_id) === p.id) {
+      if (await markPaidFromSession(s)) p.paid_at = new Date().toISOString();
+      else paymentPending = true; // bank payment still clearing
+    }
+  }
   const revisions = await revisionsFor(p.id, viewer.isAdmin);
   const scripts = p.kind === "monthly" ? await scriptsFor(p.id) : [];
 
@@ -88,7 +100,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       <section className="mt-16">
         {lockedForViewer ? (
-          <Locked invoiceUrl={p.invoice_url ?? null} films={lockedCounts.films} photos={lockedCounts.photos} preview={preview} />
+          <Locked projectId={p.id} amount={stripeEnabled ? p.price ?? null : null} pending={paymentPending} payError={!!sp.payerror} invoiceUrl={p.invoice_url ?? null} films={lockedCounts.films} photos={lockedCounts.photos} preview={preview} />
         ) : !hasFiles(p) ? (
           <div className="rounded-2xl border border-line bg-coal p-8">
             <h2 className="text-xl">Your files will appear here</h2>
@@ -125,18 +137,26 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
 
 /** What a client sees on delivered work that isn't paid yet: no player, no downloads, and a way to pay. */
-function Locked({ invoiceUrl, films, photos, preview }: { invoiceUrl: string | null; films: number; photos: number; preview: boolean }) {
+function Locked({ projectId, amount, pending, payError, invoiceUrl, films, photos, preview }: { projectId: string; amount: number | null; pending: boolean; payError: boolean; invoiceUrl: string | null; films: number; photos: number; preview: boolean }) {
   const what = [films && `${films} ${films === 1 ? "film" : "films"}`, photos && `${photos} ${photos === 1 ? "photo" : "photos"}`].filter(Boolean).join(" and ");
+  const btn = "press rounded-full bg-ivory px-6 py-3 font-medium text-ink";
   return (
     <div className="rounded-2xl border border-line bg-coal p-8">
       <p className="text-3xl" aria-hidden>🔒</p>
       <h2 className="mt-3 text-xl">{what ? `Your ${what} ${films + photos === 1 ? "is" : "are"} ready` : "Your files are ready"}</h2>
-      <p className="mt-2 max-w-lg text-mist">Unlocks once your invoice is paid. We&apos;ll email you the moment it&apos;s unlocked.</p>
+      {pending ? (
+        <p className="mt-2 max-w-lg text-mist">Thanks! Your payment is processing. Bank payments take a few days to clear, and your files unlock automatically the moment it does.</p>
+      ) : (
+        <p className="mt-2 max-w-lg text-mist">{amount ? "Pay below and your files unlock instantly." : "Unlocks once your invoice is paid."}</p>
+      )}
+      {payError && <p role="alert" className="mt-3 text-sm text-red-300">We couldn&apos;t open checkout just now. Try again in a minute, or email drew@avoramedia.co.</p>}
       <div className="mt-6 flex flex-wrap items-center gap-4">
-        {invoiceUrl ? (
-          <a href={invoiceUrl} target="_blank" rel="noreferrer" className="press rounded-full bg-ivory px-6 py-3 font-medium text-ink">Pay invoice ↗</a>
+        {pending ? null : amount ? (
+          preview ? <span className={btn}>Pay ${amount.toLocaleString("en-US")}</span> : <a href={`/api/pay/${projectId}`} className={btn}>Pay ${amount.toLocaleString("en-US")}</a>
+        ) : invoiceUrl ? (
+          <a href={invoiceUrl} target="_blank" rel="noreferrer" className={btn}>Pay invoice ↗</a>
         ) : (
-          <p className="text-sm text-mist">{preview ? "Add the invoice link in Admin to show a Pay invoice button here." : "Your invoice is on its way by email."}</p>
+          <p className="text-sm text-mist">{preview ? "Add the amount (or a Wave link) in Admin to show a Pay button here." : "Your invoice is on its way by email."}</p>
         )}
         <a href="mailto:drew@avoramedia.co" className="text-sm text-mist underline underline-offset-4 hover:text-ivory">Questions? Email Drew</a>
       </div>

@@ -31,9 +31,7 @@ export function createCheckout(key: string, o: { projectId: string; name: string
     client_reference_id: o.projectId,
     "metadata[project_id]": o.projectId,
     "payment_intent_data[metadata][project_id]": o.projectId,
-    // A real paid invoice in Stripe (Invoices list + PDF) for the client's records. Stripe charges 0.4%, max $2.
-    "invoice_creation[enabled]": "true",
-    "invoice_creation[invoice_data][description]": o.name.slice(0, 500),
+    // No invoice_creation: Stripe charges 0.4% for those. The free receipt is linked in the portal instead (Drew, 2026-12-10).
     success_url: o.successUrl,
     cancel_url: o.cancelUrl,
   });

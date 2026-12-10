@@ -7,7 +7,7 @@ const API = "https://api.stripe.com/v1";
 
 export type CheckoutSession = {
   id: string; url: string | null; payment_status: "paid" | "unpaid" | "no_payment_required";
-  client_reference_id: string | null; metadata: Record<string, string> | null; amount_total: number | null;
+  client_reference_id: string | null; payment_intent?: string | null; metadata: Record<string, string> | null; amount_total: number | null;
 };
 
 async function call<T>(key: string, path: string, body?: URLSearchParams): Promise<T> {
@@ -36,6 +36,14 @@ export function createCheckout(key: string, o: { projectId: string; name: string
   });
   if (o.email) b.set("customer_email", o.email);
   return call<CheckoutSession>(key, "/checkout/sessions", b);
+}
+
+/** The card/bank receipt link for a payment (needs read access to PaymentIntents and Charges). Null if unavailable. */
+export async function receiptUrl(key: string, paymentIntentId: string): Promise<string | null> {
+  try {
+    const pi = await call<{ latest_charge: { receipt_url?: string | null } | string | null }>(key, `/payment_intents/${encodeURIComponent(paymentIntentId)}?expand[]=latest_charge`);
+    return typeof pi.latest_charge === "object" ? pi.latest_charge?.receipt_url ?? null : null;
+  } catch { return null; }
 }
 
 export const getCheckout = (key: string, id: string) => call<CheckoutSession>(key, `/checkout/sessions/${encodeURIComponent(id)}`);

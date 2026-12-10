@@ -110,6 +110,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <p className="rounded-2xl border border-line p-8 text-mist">We couldn&apos;t load your files right now. Refresh in a moment, or email drew@avoramedia.co.</p>
         ) : (
           <>
+          {!locked && p.paid_at && p.invoice_url && (
+            <p className="mb-6 flex flex-wrap items-center gap-3 text-sm">
+              <span className="rounded-full bg-emerald-300/10 px-3 py-1 text-emerald-100">Paid ✓</span>
+              <a href={p.invoice_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-4 py-1.5 hover:border-ivory">View invoice ↗</a>
+            </p>
+          )}
           {locked && <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-amber-300/10 px-4 py-2 text-sm text-amber-100">🔒 Not marked paid yet. The client sees these files locked.</p>}
           <Gallery groups={groups} title={p.address} projectId={p.id} notes={revisions} canComment={!viewer.isAdmin && !preview} />
           </>

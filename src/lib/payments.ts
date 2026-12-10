@@ -2,7 +2,7 @@ import "server-only";
 import { env } from "@/lib/config";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { esc, sendEmail } from "@/lib/email";
-import type { CheckoutSession } from "@/lib/stripe";
+import { receiptUrl, type CheckoutSession } from "@/lib/stripe";
 
 /**
  * Marks a project paid from a Stripe Checkout Session, once the money is actually in (card: right away;
@@ -13,7 +13,12 @@ export async function markPaidFromSession(s: CheckoutSession): Promise<boolean> 
   if (!projectId || s.payment_status !== "paid") return false;
   const db = supabaseAdmin();
   const { data } = await db.from("projects").update({ paid_at: new Date().toISOString() })
-    .eq("id", projectId).is("paid_at", null).select("address, clients(name)").maybeSingle();
+    .eq("id", projectId).is("paid_at", null).select("address, invoice_url, clients(name)").maybeSingle();
+  // Keep the Stripe receipt on the project so the client can always find it in their portal (taxes, records).
+  if (data && !data.invoice_url && s.payment_intent && env.stripeKey) {
+    const url = await receiptUrl(env.stripeKey, s.payment_intent);
+    if (url) await db.from("projects").update({ invoice_url: url }).eq("id", projectId);
+  }
   if (data && env.notifyEmail) {
     const c = data.clients as unknown as { name: string } | null;
     const amount = s.amount_total != null ? `$${(s.amount_total / 100).toFixed(2)}` : "";

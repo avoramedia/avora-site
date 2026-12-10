@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getViewer, projectForViewer, projectFiles, revisionsFor, scriptsFor } from "@/lib/data";
 import { hasFiles, isLocked } from "@/lib/paid";
-import { getCheckout } from "@/lib/stripe";
+import { getCheckout, hasPendingPayment } from "@/lib/stripe";
 import { markPaidFromSession } from "@/lib/payments";
 import { stripeEnabled } from "@/lib/config";
 import { Scripts } from "@/components/portal/Scripts";
@@ -36,6 +36,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       if (await markPaidFromSession(s)) p.paid_at = new Date().toISOString();
       else paymentPending = true; // bank payment still clearing
     }
+  }
+  // A bank payment can take days to clear: keep showing "processing" (not a second Pay button) until it does.
+  if (!paymentPending && p.paid_at === null && stripeEnabled && p.price && hasFiles(p) && !(viewer.isAdmin && !preview)) {
+    paymentPending = await hasPendingPayment(env.stripeKey, p.id);
   }
   const revisions = await revisionsFor(p.id, viewer.isAdmin);
   const scripts = p.kind === "monthly" ? await scriptsFor(p.id) : [];

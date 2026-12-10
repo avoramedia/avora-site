@@ -46,6 +46,14 @@ export async function receiptUrl(key: string, paymentIntentId: string): Promise<
   } catch { return null; }
 }
 
+/** True when this project has a finished checkout whose bank (ACH) payment is still clearing. */
+export async function hasPendingPayment(key: string, projectId: string): Promise<boolean> {
+  try {
+    const list = await call<{ data: CheckoutSession[] }>(key, "/checkout/sessions?status=complete&limit=100");
+    return list.data.some((s) => (s.metadata?.project_id ?? s.client_reference_id) === projectId && s.payment_status === "unpaid");
+  } catch { return false; }
+}
+
 export const getCheckout = (key: string, id: string) => call<CheckoutSession>(key, `/checkout/sessions/${encodeURIComponent(id)}`);
 
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");

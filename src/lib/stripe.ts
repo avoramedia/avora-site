@@ -7,7 +7,7 @@ const API = "https://api.stripe.com/v1";
 
 export type CheckoutSession = {
   id: string; url: string | null; payment_status: "paid" | "unpaid" | "no_payment_required";
-  client_reference_id: string | null; payment_intent?: string | null; metadata: Record<string, string> | null; amount_total: number | null;
+  client_reference_id: string | null; payment_intent?: string | null; invoice?: string | null; metadata: Record<string, string> | null; amount_total: number | null;
 };
 
 async function call<T>(key: string, path: string, body?: URLSearchParams): Promise<T> {
@@ -31,11 +31,20 @@ export function createCheckout(key: string, o: { projectId: string; name: string
     client_reference_id: o.projectId,
     "metadata[project_id]": o.projectId,
     "payment_intent_data[metadata][project_id]": o.projectId,
+    // A real paid invoice in Stripe (Invoices list + PDF) for the client's records. Stripe charges 0.4%, max $2.
+    "invoice_creation[enabled]": "true",
+    "invoice_creation[invoice_data][description]": o.name.slice(0, 500),
     success_url: o.successUrl,
     cancel_url: o.cancelUrl,
   });
   if (o.email) b.set("customer_email", o.email);
   return call<CheckoutSession>(key, "/checkout/sessions", b);
+}
+
+/** The paid invoice's page (needs read access to Invoices). Null if unavailable. */
+export async function invoiceUrl(key: string, invoiceId: string): Promise<string | null> {
+  try { return (await call<{ hosted_invoice_url?: string | null }>(key, `/invoices/${encodeURIComponent(invoiceId)}`)).hosted_invoice_url ?? null; }
+  catch { return null; }
 }
 
 /** The card/bank receipt link for a payment (needs read access to PaymentIntents and Charges). Null if unavailable. */
@@ -49,8 +58,11 @@ export async function receiptUrl(key: string, paymentIntentId: string): Promise<
 /** True when this project has a finished checkout whose bank (ACH) payment is still clearing. */
 export async function hasPendingPayment(key: string, projectId: string): Promise<boolean> {
   try {
-    const list = await call<{ data: CheckoutSession[] }>(key, "/checkout/sessions?status=complete&limit=100");
-    return list.data.some((s) => (s.metadata?.project_id ?? s.client_reference_id) === projectId && s.payment_status === "unpaid");
+    // Only a payment Stripe still lists as "processing" counts: a cancelled or failed one lets the client pay again.
+    const list = await call<{ data: (Omit<CheckoutSession, "payment_intent"> & { payment_intent: { status?: string } | string | null })[] }>(
+      key, "/checkout/sessions?status=complete&limit=100&expand[]=data.payment_intent");
+    return list.data.some((s) => (s.metadata?.project_id ?? s.client_reference_id) === projectId && s.payment_status === "unpaid"
+      && typeof s.payment_intent === "object" && s.payment_intent?.status === "processing");
   } catch { return false; }
 }
 

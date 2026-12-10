@@ -10,6 +10,7 @@ import { calendarEnabled, createEvent, deleteEvent, lastCalendarError, moveEvent
 import { booking, bookableNames } from "@/content/site";
 import { normCode } from "@/lib/pricing";
 import { monthStart, monthTitle } from "@/lib/plan";
+import { cleanInvoiceUrl } from "@/lib/paid";
 
 const STATUSES: Status[] = ["requested", "scheduled", "shot", "editing", "delivered", "cancelled"];
 
@@ -42,6 +43,8 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   const folderRaw = String(form.get("drive") ?? "").trim();
   const folder = folderRaw ? folderIdFrom(folderRaw) : null;
   if (folderRaw && !folder) return { ok: false, message: "That doesn't look like a Drive folder link." };
+  const invoiceUrl = form.has("invoice") ? cleanInvoiceUrl(String(form.get("invoice") ?? "")) : undefined;
+  if (invoiceUrl === false) return { ok: false, message: "The invoice link should start with https:// (copy it from Wave)." };
 
   if (folder) {
     try { await listFolder(folder); } catch {
@@ -50,13 +53,16 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
   }
 
   const db = supabaseAdmin();
-  const { data: before } = await db.from("projects").select("status, address, package, sqft, shoot_at, calendar_event_id, clients(email, name)").eq("id", id).single();
+  const { data: before } = await db.from("projects").select("*, clients(email, name)").eq("id", id).single();
   const patch: Record<string, unknown> = { status, drive_folder_id: folder };
+  if (invoiceUrl !== undefined) patch.invoice_url = invoiceUrl;
   const shoot = shootLocal ? fromEasternLocal(shootLocal) : null;
   if (shoot) patch.shoot_at = shoot.toISOString();
   if ((status === "delivered" && before?.status !== "delivered") || redeliver) patch.delivered_at = new Date().toISOString();
   const { error } = await db.from("projects").update(patch).eq("id", id);
-  if (error) return { ok: false, message: "Save failed." };
+  if (error) return { ok: false, message: /invoice_url/.test(error.message) ? PAID_SQL_HINT : "Save failed." };
+  const unpaid = before?.paid_at === null; // undefined = paid SQL not run yet: nothing is locked
+  const invoice = invoiceUrl !== undefined ? invoiceUrl : (before?.invoice_url as string | null | undefined) ?? null;
 
   const client = (before?.clients as unknown as { email: string | null; name: string } | null) ?? null;
   let calendarFailed = false;
@@ -77,13 +83,38 @@ export async function updateProject(id: string, _: unknown, form: FormData) {
       `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your changes for <b>${esc(before!.address)}</b> are done.</p><p><a href="${env.siteUrl}/portal/projects/${id}">See the updated files</a></p><p>Avora Media</p>`);
   }
   if (client?.email && justDelivered) {
-    await sendEmail(client.email, `Your files are ready: ${before!.address}`,
-      `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">View and download in your portal</a></p><p>Avora Media</p>`);
+    await sendEmail(client.email, `Your files are ready: ${before!.address}`, unpaid
+      ? `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready. They unlock in your portal once your invoice is paid.</p><p>${invoice ? `<a href="${esc(invoice)}">Pay invoice</a> · ` : ""}<a href="${env.siteUrl}/portal/projects/${id}">Your portal</a></p><p>We'll email you again the moment they're unlocked.</p><p>Avora Media</p>`
+      : `<p>Hi ${esc(client.name.split(" ")[0])},</p><p>Your photos and films for <b>${esc(before!.address)}</b> are ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">View and download in your portal</a></p><p>Avora Media</p>`);
   }
   revalidatePath("/admin");
   if (calendarFailed) return { ok: false, message: `Saved, but the calendar event wasn't created. ${lastCalendarError}` };
   if (redeliver) return { ok: true, message: client?.email ? "Revision delivered. Client emailed." : "Revision delivered." };
-  return { ok: true, message: justDelivered ? (client?.email ? "Delivered. Client emailed." : "Delivered. No email on file, so nobody was emailed.") : "Saved." };
+  return { ok: true, message: justDelivered ? (client?.email ? `Delivered. Client emailed${unpaid ? " (locked until you mark it paid)" : ""}.` : "Delivered. No email on file, so nobody was emailed.") : "Saved." };
+}
+
+const PAID_SQL_HINT = "Run the paid SQL in Supabase first (supabase/paid.sql).";
+
+/**
+ * Drew's manual Paid switch (Wave can't tell the site). On: the client's files unlock and, if there's something to
+ * see, they get a "ready" email. Off: the files lock again. Also used to unlock early for trusted clients.
+ */
+export async function setPaid(id: string, paid: boolean) {
+  await requireAdmin();
+  if (demoMode) return { ok: true, message: paid ? "Marked paid (preview mode, nothing stored)." : "Locked again (preview mode, nothing stored)." };
+  const db = supabaseAdmin();
+  const { data: p, error } = await db.from("projects").update({ paid_at: paid ? new Date().toISOString() : null }).eq("id", id)
+    .select("address, status, kind, reels_done, clients(name, email)").single();
+  if (error || !p) return { ok: false, message: error && /paid_at/.test(error.message) ? PAID_SQL_HINT : "Couldn't save. Try again." };
+  revalidatePath("/admin"); revalidatePath("/portal");
+  if (!paid) return { ok: true, message: "Locked. The client can't play or download these files until you mark it paid." };
+  const ready = p.status === "delivered" || (p.kind === "monthly" && (p.reels_done ?? 0) > 0);
+  const c = p.clients as unknown as { name: string; email: string | null } | null;
+  if (!ready) return { ok: true, message: "Marked paid. The files will be open as soon as you deliver them." };
+  if (!c?.email) return { ok: true, message: "Unlocked. No email on file, so nobody was emailed." };
+  await sendEmail(c.email, `Your files are unlocked: ${p.address}`,
+    `<p>Hi ${esc(c.name.split(" ")[0])},</p><p>Thanks! Your photos and films for <b>${esc(p.address)}</b> are unlocked and ready.</p><p><a href="${env.siteUrl}/portal/projects/${id}">Watch and download in your portal</a></p><p>Avora Media</p>`);
+  return { ok: true, message: "Unlocked. Client emailed that their files are ready." };
 }
 
 export async function addProject(_: unknown, form: FormData) {
@@ -134,8 +165,11 @@ export async function linkFolders(_: unknown, form: FormData) {
     client_id: c!.id, drive_folder_id: id, address: String(form.get(`address:${id}`) ?? "").trim() || "Past project",
     package: "Past project", status: "delivered" as const, delivered_at: now,
   }));
+  // Past work is already paid for. Only set paid_at once the paid SQL has added the column.
+  const { error: paidCol } = await db.from("projects").select("paid_at").limit(1);
+  const linked = paidCol ? rows : rows.map((r) => ({ ...r, paid_at: now }));
   if (rows.length) {
-    const { error } = await db.from("projects").insert(rows);
+    const { error } = await db.from("projects").insert(linked);
     if (error) return { ok: false, message: "Couldn't link them. Try again." };
   }
   revalidatePath("/admin");

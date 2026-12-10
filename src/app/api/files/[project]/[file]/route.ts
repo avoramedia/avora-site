@@ -1,12 +1,14 @@
 import type { NextRequest } from "next/server";
-import { fileBelongsTo, projectForViewer } from "@/lib/data";
+import { fileBelongsTo, projectAccess } from "@/lib/data";
 import { streamFile } from "@/lib/drive";
 
 // Streams a delivered file from Google Drive through avoramedia.co. Clients never see Drive.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ project: string; file: string }> }) {
   const { project, file } = await params;
-  const p = await projectForViewer(project);
-  if (!p) return new Response("Not found", { status: 404 });
+  const access = await projectAccess(project);
+  if (!access) return new Response("Not found", { status: 404 });
+  if (!access.filesOk) return new Response("These files unlock once the invoice is paid.", { status: 403 });
+  const { p } = access;
   const meta = await fileBelongsTo(file, p).catch(() => null);
   if (!meta) return new Response("Not found", { status: 404 });
 

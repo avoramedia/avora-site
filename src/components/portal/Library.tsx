@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { hasFiles, isLocked } from "@/lib/paid";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Project } from "@/lib/data";
@@ -81,7 +82,8 @@ export function Library({ projects, suffix = "", title }: { projects: Project[];
 function Card({ p, suffix }: { p: Project; suffix: string }) {
   const [img, setImg] = useState(p.status === "delivered");
   const shown = inRevision(p) ? "revision" : p.status;
-  const when = inRevision(p) ? "Changes in progress" : p.status === "delivered" ? `Delivered ${fmtDate(p.delivered_at, false)}` : p.shoot_at ? `Shoot ${fmtDate(p.shoot_at)}` : "Shoot to be scheduled";
+  const locked = isLocked(p) && hasFiles(p);
+  const when = inRevision(p) ? "Changes in progress" : locked ? "🔒 Ready · unlocks once your invoice is paid" : p.status === "delivered" ? `Delivered ${fmtDate(p.delivered_at, false)}` : p.shoot_at ? `Shoot ${fmtDate(p.shoot_at)}` : "Shoot to be scheduled";
   return (
     <Link href={`/portal/projects/${p.id}${suffix}`} className="group block overflow-hidden rounded-3xl border border-line bg-coal transition-colors hover:border-zinc-500">
       <div className={`relative aspect-[4/3] overflow-hidden bg-gradient-to-br ${glow[shown]} via-coal to-ink`}>
@@ -93,7 +95,7 @@ function Card({ p, suffix }: { p: Project; suffix: string }) {
         {!img && <span aria-hidden className="absolute bottom-3 right-5 text-7xl font-black italic text-ivory/[0.06]">{p.address.match(/^\d+/)?.[0] ?? "A"}</span>}
         <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-ink/90 to-transparent" />
         <span className={`absolute left-4 top-4 rounded-full px-3 py-1 text-xs backdrop-blur-md ${chip[shown]}`}>{label[shown]}</span>
-        <span className="absolute bottom-4 right-4 rounded-full bg-ivory px-3 py-1 text-xs font-medium text-ink opacity-0 transition-opacity group-hover:opacity-100">{p.status === "delivered" ? "View files →" : "Track →"}</span>
+        <span className="absolute bottom-4 right-4 rounded-full bg-ivory px-3 py-1 text-xs font-medium text-ink opacity-0 transition-opacity group-hover:opacity-100">{locked ? "Pay to unlock →" : p.status === "delivered" ? "View files →" : "Track →"}</span>
       </div>
       <div className="p-5">
         <h3 className="truncate text-lg font-semibold tracking-tight">{p.address}</h3>

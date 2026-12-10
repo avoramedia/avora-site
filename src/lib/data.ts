@@ -9,6 +9,7 @@ import { shootMinutes, type Appt } from "@/lib/slots";
 import { monthStart, monthTitle } from "@/lib/plan";
 import type { Busy } from "@/lib/slots";
 import { normCode, type DiscountCode } from "@/lib/pricing";
+import { isLocked } from "@/lib/paid";
 
 export type Status = "requested" | "scheduled" | "shot" | "editing" | "delivered" | "cancelled";
 export type Client = { id: string; email: string | null; name: string; phone: string | null; brokerage: string | null; monthly_reels?: number | null; plan_since?: string | null; custom_prices?: Record<string, number> | null; prices_until?: string | null };
@@ -17,6 +18,7 @@ export type Project = {
   status: Status; shoot_at: string | null; access_notes: string | null; drive_folder_id: string | null;
   delivered_at: string | null; created_at: string; calendar_event_id?: string | null; clients?: Client; revision_requests?: { id: string; created_at?: string }[];
   kind?: "one_off" | "monthly"; plan_month?: string | null; reels_total?: number | null; reels_done?: number; price?: number | null; discount_code?: string | null;
+  paid_at?: string | null; invoice_url?: string | null;
 };
 export type Viewer = { email: string; name: string; isAdmin: boolean; client: Client | null };
 
@@ -24,8 +26,8 @@ export type Viewer = { email: string; name: string; isAdmin: boolean; client: Cl
 const demoClient: Client = { id: "demo-client", email: "agent@example.com", name: "Sample Agent", phone: null, brokerage: "Sample Realty", monthly_reels: 4, plan_since: "2026-10-01" };
 const iso = (d: number, h = 10) => { const t = new Date(); t.setDate(t.getDate() + d); t.setUTCHours(h + 5, 0, 0, 0); return t.toISOString(); };
 const demoProjects: Project[] = [
-  { id: "demo-1", client_id: "demo-client", address: listings[0].address, sqft: 2800, package: "Walkthrough + Agent + Drone", add_ons: [], status: "delivered", shoot_at: iso(-9), access_notes: null, drive_folder_id: null, delivered_at: iso(-6), created_at: iso(-14) },
-  { id: "demo-2", client_id: "demo-client", address: listings[1].address, sqft: 3400, package: "Walkthrough + Drone", add_ons: [], status: "editing", shoot_at: iso(-2), access_notes: null, drive_folder_id: null, delivered_at: null, created_at: iso(-7) },
+  { id: "demo-1", client_id: "demo-client", address: listings[0].address, sqft: 2800, package: "Walkthrough + Agent + Drone", add_ons: [], status: "delivered", shoot_at: iso(-9), access_notes: null, drive_folder_id: null, delivered_at: iso(-6), created_at: iso(-14), paid_at: iso(-6) },
+  { id: "demo-2", client_id: "demo-client", address: listings[1].address, sqft: 3400, package: "Walkthrough + Drone", add_ons: [], status: "editing", shoot_at: iso(-2), access_notes: null, drive_folder_id: null, delivered_at: null, created_at: iso(-7), paid_at: null, invoice_url: "https://example.com/invoice" },
   { id: "demo-m1", client_id: "demo-client", address: monthTitle(new Date()), sqft: null, package: "Monthly content", add_ons: [], status: "editing", shoot_at: null, access_notes: null, drive_folder_id: null, delivered_at: null, created_at: iso(-3), kind: "monthly", plan_month: monthStart(new Date()), reels_total: 4, reels_done: 1 },
   { id: "demo-3", client_id: "demo-client", address: "14 Harbor View Ct", sqft: 1900, package: "Signature Reel", add_ons: [], status: "scheduled", shoot_at: iso(3, 11), access_notes: "Lockbox on side door", drive_folder_id: null, delivered_at: null, created_at: iso(-1) },
 ];
@@ -157,13 +159,22 @@ export async function allClients(): Promise<ClientRow[]> {
 
 /** Project the current viewer may access: their own, or any project for admins. */
 export async function projectForViewer(id: string): Promise<Project | null> {
+  return (await projectAccess(id))?.p ?? null;
+}
+
+/**
+ * The project plus whether its files may be served to this viewer. Clients can't get the files of a project that
+ * isn't marked paid yet (see src/lib/paid.ts); admins always can.
+ */
+export async function projectAccess(id: string): Promise<{ p: Project; viewer: Viewer; filesOk: boolean } | null> {
   const viewer = await getViewer();
   if (!viewer) return null;
+  let p: Project | null;
   if (viewer.isAdmin && !demoMode) {
     const { data } = await supabaseAdmin().from("projects").select("*, revision_requests(id, created_at)").eq("id", id).maybeSingle();
-    return (data as Project) ?? null;
-  }
-  return myProject(id);
+    p = (data as Project) ?? null;
+  } else p = await myProject(id);
+  return p ? { p, viewer, filesOk: viewer.isAdmin || !isLocked(p) } : null;
 }
 
 // ---------- Discount codes ----------

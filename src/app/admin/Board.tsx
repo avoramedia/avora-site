@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Project } from "@/lib/data";
-import { ProjectRow } from "./ProjectRow";
+import { CopyLink, ProjectRow } from "./ProjectRow";
 import { tone } from "./look";
 import { inRevision } from "@/lib/revision";
 import { monthStart } from "@/lib/plan";
@@ -56,12 +56,25 @@ export function Board({ projects: all }: { projects: Project[] }) {
                 <span className={`size-2 rounded-full ${tone[l.status].dot}`} /><span className="text-ivory">{l.title}</span> · {l.list.length}
               </h2>
               <div className="mt-4 space-y-4">
-                {l.key === "done" && l.list.length ? <ByClient list={l.list} /> : l.list.length ? l.list.map((p) => <ProjectRow key={p.id} p={p} />) : <p className="rounded-3xl border border-dashed border-line px-5 py-6 text-sm text-mist">{l.empty}</p>}
+                {l.key === "done" && l.list.length ? <Delivered list={l.list} /> : l.list.length ? l.list.map((p) => <ProjectRow key={p.id} p={p} />) : <p className="rounded-3xl border border-dashed border-line px-5 py-6 text-sm text-mist">{l.empty}</p>}
               </div>
             </motion.section>
           ))}
         </AnimatePresence>
       </div>
+    </>
+  );
+}
+
+/** Delivered work waiting on payment stays open on top (Paid switch, Copy client link); paid work folds away by client. */
+function Delivered({ list }: { list: Project[] }) {
+  const unpaid = list.filter((p) => p.paid_at === null);
+  const paid = list.filter((p) => p.paid_at !== null);
+  return (
+    <>
+      {unpaid.length > 0 && <p className="text-xs text-amber-100">🔒 Waiting on payment · {unpaid.length}</p>}
+      {unpaid.map((p) => <ProjectRow key={p.id} p={p} />)}
+      {paid.length > 0 && <ByClient list={paid} />}
     </>
   );
 }
@@ -100,6 +113,7 @@ function ClientFold({ name, list }: { name: string; list: Project[] }) {
                     <span className="text-xs text-mist">{p.package}</span>
                     {p.drive_folder_id && <a href={`https://drive.google.com/drive/folders/${p.drive_folder_id}`} target="_blank" rel="noreferrer" className="text-xs text-mist hover:text-ivory">Drive ↗</a>}
                     <a href={`/portal/projects/${p.id}`} className="text-xs text-mist hover:text-ivory">View</a>
+                    <CopyLink id={p.id} small />
                     <button type="button" onClick={() => setEdit(edit === p.id ? null : p.id)} className="text-xs text-mist underline underline-offset-4 hover:text-ivory">{edit === p.id ? "Close" : "Edit"}</button>
                   </div>
                   {edit === p.id && <div className="mt-3"><ProjectRow p={p} /></div>}

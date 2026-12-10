@@ -187,7 +187,7 @@ function Payment({ p, onEdit }: { p: Project; onEdit: () => void }) {
 }
 
 /** Copies the client's direct link to this project (for Drew's own emails). Signed-out clients sign in, then land here. */
-function CopyLink({ id }: { id: string }) {
+export function CopyLink({ id, small }: { id: string; small?: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     const url = `${window.location.origin}/portal/projects/${id}`;
@@ -195,7 +195,7 @@ function CopyLink({ id }: { id: string }) {
     setCopied(true); setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <button type="button" onClick={copy} className="h-10 rounded-full border border-line px-4 text-sm text-mist hover:border-ivory hover:text-ivory">
+    <button type="button" onClick={copy} className={small ? "text-xs text-mist underline underline-offset-4 hover:text-ivory" : "h-10 rounded-full border border-line px-4 text-sm text-mist hover:border-ivory hover:text-ivory"}>
       {copied ? "Copied ✓" : "🔗 Copy client link"}
     </button>
   );

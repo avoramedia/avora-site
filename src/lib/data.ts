@@ -51,9 +51,10 @@ export async function getViewer(): Promise<Viewer | null> {
 
 // ---------- Client side ----------
 export async function myProjects(): Promise<Project[]> {
-  if (demoMode) return demoProjects.map((p) => ({ ...p, revision_requests: p.id === "demo-1" ? [{ id: "r1", created_at: iso(-5) }] : [] }));
+  if (demoMode) return demoProjects.filter((p) => p.status !== "cancelled").map((p) => ({ ...p, revision_requests: p.id === "demo-1" ? [{ id: "r1", created_at: iso(-5) }] : [] }));
   const sb = await supabaseUser();
-  const { data } = await sb.from("projects").select("*, revision_requests(id, created_at)").order("created_at", { ascending: false });
+  // Cancelled shoots don't show in the client's portal.
+  const { data } = await sb.from("projects").select("*, revision_requests(id, created_at)").neq("status", "cancelled").order("created_at", { ascending: false });
   return (data as Project[]) ?? [];
 }
 
@@ -145,7 +146,7 @@ export async function clientPortalForAdmin(clientId: string): Promise<{ client: 
   const db = supabaseAdmin();
   const { data: client } = await db.from("clients").select("*").eq("id", clientId).maybeSingle();
   if (!client) return null;
-  const { data } = await db.from("projects").select("*, revision_requests(id, created_at)").eq("client_id", clientId).order("created_at", { ascending: false });
+  const { data } = await db.from("projects").select("*, revision_requests(id, created_at)").eq("client_id", clientId).neq("status", "cancelled").order("created_at", { ascending: false });
   return { client: client as Client, projects: (data as Project[]) ?? [] };
 }
 

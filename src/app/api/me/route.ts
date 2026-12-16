@@ -6,6 +6,7 @@ import { demoMode } from "@/lib/config";
 export async function GET() {
   await connection();
   if (demoMode) return Response.json(null);
-  const v = await getViewer().catch(() => null);
+  // Never keep the header waiting: if sign-in is slow or down, answer "signed out" after 3 seconds.
+  const v = await Promise.race([getViewer().catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 3000))]);
   return Response.json(v ? { name: v.name.includes("@") ? null : v.name, email: v.email, isAdmin: v.isAdmin } : null, { headers: { "cache-control": "private, no-store" } });
 }

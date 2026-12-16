@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { demoMode } from "@/lib/config";
 import { getViewer, type Status } from "@/lib/data";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { createDeliveryFolder, folderIdFrom, listFolder } from "@/lib/drive";
+import { addSubfolder, createDeliveryFolder, folderIdFrom, listFolder } from "@/lib/drive";
 import { fromEasternLocal, shootMinutes } from "@/lib/slots";
 import { calendarEnabled, createEvent, deleteEvent, lastCalendarError, moveEvent } from "@/lib/calendar";
 import { booking, bookableNames } from "@/content/site";
@@ -275,6 +275,32 @@ export async function setReels(id: string, done: number) {
   if (error) return { ok: false, message: "Couldn't save. Try again." };
   revalidatePath("/admin"); revalidatePath("/portal");
   return { ok: true, message: n >= total ? `All ${total} reels done ✓` : `On reel ${n + 1} of ${total}.` };
+}
+
+/**
+ * Extra reels for one month only: changes how many reels this month's project holds (the client's plan stays the same).
+ * Adding a reel to a finished month reopens it; a new "Reel N" folder is made in Drive.
+ */
+export async function setReelsTotal(id: string, total: number) {
+  await requireAdmin();
+  const n = Math.round(total);
+  if (!Number.isInteger(n) || n < 1 || n > 60) return { ok: false, message: "A month needs between 1 and 60 reels." };
+  if (demoMode) return { ok: true, message: `${n} reels this month (preview mode, nothing stored).` };
+  const db = supabaseAdmin();
+  const { data: p } = await db.from("projects").select("reels_total, reels_done, status, drive_folder_id, kind").eq("id", id).single();
+  if (!p || p.kind !== "monthly") return { ok: false, message: "That isn't a monthly project." };
+  const done = p.reels_done ?? 0;
+  if (n < done) return { ok: false, message: `${done} reels are already done, so the month can't hold fewer than ${done}.` };
+  const status = n > done && p.status === "delivered" ? "editing" : n === done && done > 0 ? "delivered" : p.status;
+  const { error } = await db.from("projects").update({ reels_total: n, status, ...(status === "delivered" && p.status !== "delivered" ? { delivered_at: new Date().toISOString() } : {}) }).eq("id", id);
+  if (error) return { ok: false, message: "Couldn't save. Try again." };
+  let folders = true;
+  if (p.drive_folder_id && n > (p.reels_total ?? 0)) {
+    for (let i = (p.reels_total ?? 0) + 1; i <= n; i++) folders = (await addSubfolder(p.drive_folder_id, `Reel ${i}`)) && folders;
+  }
+  revalidatePath("/admin"); revalidatePath("/portal");
+  const added = n - (p.reels_total ?? 0);
+  return { ok: true, message: added > 0 ? `Added ${added === 1 ? "a reel" : `${added} reels`}: ${n} this month.${p.drive_folder_id ? (folders ? " Reel folder made in Drive." : " Couldn't make the Drive folder; add it by hand.") : ""}` : `${n} reels this month.` };
 }
 
 /** Deletes a project (and its change requests). Its calendar event goes too; the Drive folder is left alone. */

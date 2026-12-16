@@ -13,8 +13,10 @@ export function useMe() {
   const [me, setMe] = useState<Me | undefined>(undefined);
   useEffect(() => {
     let live = true;
-    fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((m) => live && setMe(m)).catch(() => live && setMe(null));
-    return () => { live = false; };
+    // If the check is slow (e.g. the database is down), show "Client login" anyway after 2.5 seconds.
+    const t = setTimeout(() => live && setMe((m) => (m === undefined ? null : m)), 2500);
+    fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((m) => live && setMe(m)).catch(() => live && setMe(null)).finally(() => clearTimeout(t));
+    return () => { live = false; clearTimeout(t); };
   }, [path]);
   return me;
 }

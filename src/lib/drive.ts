@@ -182,6 +182,25 @@ export async function createDeliveryFolder(client: string, address: string, subf
   }
 }
 
+/** Adds a subfolder (e.g. "Reel 5") inside a project's Drive folder if it isn't there yet. Returns false if Drive is off or it failed. */
+export async function addSubfolder(parent: string, name: string): Promise<boolean> {
+  if (!driveEnabled) return false;
+  try {
+    const t = await googleToken("https://www.googleapis.com/auth/drive");
+    const q = `'${parent}' in parents and name = '${name.replace(/\\/g, "").replace(/'/g, "\\'")}' and mimeType = '${FOLDER}' and trashed = false`;
+    if ((await search(q))[0]) return true;
+    const r = await fetch("https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id", {
+      method: "POST", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" },
+      body: JSON.stringify({ name, mimeType: FOLDER, parents: [parent] }),
+    });
+    if (!r.ok) throw new Error(`Drive create failed: ${r.status} ${await r.text()}`);
+    return true;
+  } catch (e) {
+    console.error("[drive] subfolder", e);
+    return false;
+  }
+}
+
 /** The shared "Avora Deliveries" folder (or GOOGLE_DELIVERIES_FOLDER_ID if set). */
 async function deliveriesRoot(): Promise<string | null> {
   const fixed = process.env.GOOGLE_DELIVERIES_FOLDER_ID?.trim();

@@ -378,6 +378,12 @@ test("monthly: one project per month, reels move with + / −, kept apart from o
   await expect(row.getByText("1 of 4 done")).toBeVisible();
   await row.getByRole("button", { name: "Next reel done" }).click();
   await expect(row.getByText("2 of 4 done")).toBeVisible();
+  // Extra reels for this month only
+  await row.getByRole("button", { name: "+ Add a reel this month" }).click();
+  await expect(row.getByText("2 of 5 done")).toBeVisible();
+  await expect(row.getByText(/5 reels this month/)).toBeVisible();
+  await row.getByRole("button", { name: "Remove one" }).click();
+  await expect(row.getByText("2 of 4 done")).toBeVisible();
   await page.goto("/portal");
   await expect(page.getByRole("heading", { name: /Monthly content/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /One-off projects/ })).toBeVisible();

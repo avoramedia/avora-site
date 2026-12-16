@@ -130,7 +130,7 @@ export function BookingForm({ menu, initialType, initialOption, me = null, rates
           ) : days === null || (loading && !days.length) ? (
             <p className="mt-4 rounded-2xl border border-line p-6 text-mist" role="status">Finding times that fit…</p>
           ) : failed ? (
-            <p className="mt-4 text-mist">We couldn&apos;t load times just now. <button type="button" onClick={() => setRetry((n) => n + 1)} className="underline underline-offset-4 hover:text-ivory">Try again</button></p>
+            <p className="mt-4 rounded-2xl border border-line p-6 text-mist" role="alert">Our booking calendar is having a quick hiccup. Give it a minute, then <button type="button" onClick={() => setRetry((n) => n + 1)} className="text-ivory underline underline-offset-4">try again</button>. Or email drew@avoramedia.co and we&apos;ll book you in.</p>
           ) : days.length === 0 ? (
             <p className="mt-4 text-mist">No open times in the next few weeks. Email drew@avoramedia.co and we&apos;ll fit you in.</p>
           ) : (

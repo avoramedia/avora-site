@@ -14,6 +14,12 @@ export async function GET(req: NextRequest) {
   const minutes = shootMinutes(pkg, q.get("large") === "1");
   const now = new Date();
   const given = coordsFrom(q.get("lat"), q.get("lon"));
-  const [at, appts] = await Promise.all([given ?? geocode(address), appointments(now, new Date(now.getTime() + (booking.daysAhead + 2) * 86400_000))]);
+  let at, appts;
+  try {
+    [at, appts] = await Promise.all([given ?? geocode(address), appointments(now, new Date(now.getTime() + (booking.daysAhead + 2) * 86400_000))]);
+  } catch (e) {
+    console.error("[slots] schedule unavailable", e);
+    return Response.json({ error: "Schedule unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
+  }
   return Response.json({ days: buildDays(appts, now, { at, minutes }), found: !!at, minutes }, { headers: { "cache-control": "private, no-store" } });
 }

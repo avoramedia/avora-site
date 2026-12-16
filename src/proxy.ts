@@ -17,7 +17,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getUser();
+  // If Supabase is slow or down, don't hold the page: the page itself shows sign-in or a clear message.
+  await Promise.race([supabase.auth.getUser().catch(() => null), new Promise((ok) => setTimeout(ok, 4000))]);
   return response;
 }
 

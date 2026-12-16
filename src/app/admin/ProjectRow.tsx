@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { addToCalendar, cancelShoot, deleteProject, revisionDelivered, setPaid, setReels, updateProject } from "./actions";
+import { addToCalendar, cancelShoot, deleteProject, revisionDelivered, setPaid, setReels, setReelsTotal, updateProject } from "./actions";
 import { useTransition } from "react";
 import { inRevision, openRevisions } from "@/lib/revision";
 import { fmt } from "@/lib/pricing";
@@ -119,8 +119,14 @@ export function ProjectRow({ p }: { p: Project }) {
 
 /** Which reel we're on this month: one dot per reel, tap + / − to move. */
 function Reels({ p }: { p: Project }) {
-  const total = p.reels_total ?? 0;
+  const [total, setTotal] = useState(p.reels_total ?? 0);
   const [done, setDone] = useState(p.reels_done ?? 0);
+  const [note, setNote] = useState<{ ok: boolean; message: string } | null>(null);
+  const resize = (n: number) => {
+    const before = total;
+    setTotal(n);
+    start(async () => { const r = await setReelsTotal(p.id, n); setNote(r); if (!r.ok) setTotal(before); });
+  };
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
   const move = (n: number) => {
@@ -142,6 +148,13 @@ function Reels({ p }: { p: Project }) {
         <button type="button" aria-label="Next reel done" onClick={() => move(done + 1)} disabled={done >= total || pending} className={btn}>＋</button>
         <span className="text-sm">{done >= total ? `All ${total} done ✓` : `${done} of ${total} done`}</span>
       </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <button type="button" onClick={() => resize(total + 1)} disabled={pending || total >= 60} className="text-ivory underline underline-offset-4 disabled:opacity-40">+ Add a reel this month</button>
+        {total > Math.max(1, done) && (
+          <button type="button" onClick={() => resize(total - 1)} disabled={pending} className="text-mist underline underline-offset-4 hover:text-ivory disabled:opacity-40">Remove one</button>
+        )}
+      </div>
+      {note && <p className={`text-xs ${note.ok ? "text-emerald-200" : "text-red-300"}`}>{note.message}</p>}
       {msg && !msg.ok && <p className="text-xs text-red-300">{msg.message}</p>}
     </div>
   );

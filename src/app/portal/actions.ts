@@ -9,12 +9,18 @@ import { demoMode, env } from "@/lib/config";
 import { supabaseAdmin, supabaseUser } from "@/lib/supabase/server";
 import { getViewer, myProject } from "@/lib/data";
 
+const SIGNIN_HICCUP = "Sign-in is having a quick hiccup on our end. Give it a minute and try again.";
+/** True when Supabase itself is down or unreachable (5xx or network), not a problem with what the visitor typed. */
+const serverDown = (error: { status?: number; name?: string } | null) => !!error && ((error.status ?? 0) >= 500 || error.status === 0 || /Retryable|Fetch/.test(error.name ?? ""));
+
 export async function sendLoginLink(_: unknown, form: FormData) {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, message: "Enter a valid email address." };
   if (demoMode) redirect("/portal");
   const sb = await supabaseUser();
-  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: `${env.siteUrl}/auth/callback`, shouldCreateUser: true } });
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: `${env.siteUrl}/auth/callback`, shouldCreateUser: true } })
+    .catch(() => ({ error: { status: 0, name: "FetchError", code: undefined } as { status: number; name: string; code?: string } }));
+  if (serverDown(error)) return { ok: false, email, message: SIGNIN_HICCUP };
   if (error?.code === "over_email_send_rate_limit") return { ok: false, email, message: "A link was sent a moment ago. Use the newest email, or wait a minute and try again." };
   if (error) return { ok: false, message: "We couldn't send the link. Try again in a minute." };
   // A direct project link (e.g. from Drew's email): after signing in, land on that project instead of the list.
@@ -29,7 +35,9 @@ export async function adminPasswordLogin(_: unknown, form: FormData) {
   const password = String(form.get("password") ?? "");
   if (demoMode) redirect("/admin");
   if (!env.adminEmails.includes(email) || !password) return { ok: false, message: "That email and password don't match." };
-  const { error } = await (await supabaseUser()).auth.signInWithPassword({ email, password });
+  const { error } = await (await supabaseUser()).auth.signInWithPassword({ email, password })
+    .catch(() => ({ error: { status: 0, name: "FetchError" } as { status: number; name: string } }));
+  if (serverDown(error)) return { ok: false, message: SIGNIN_HICCUP };
   if (error) return { ok: false, message: "That email and password don't match. No password yet? Sign in with an email link, then set one in Admin." };
   redirect("/admin");
 }

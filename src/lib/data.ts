@@ -124,8 +124,13 @@ export async function appointments(from: Date, to: Date): Promise<Appt[]> {
   const events = calendarEvents(from, to);
   const rows: { shoot_at: string; package: string; sqft: number | null; address: string; lat: number | null; lon: number | null; duration_min: number | null; calendar_event_id: string | null }[] = demoMode
     ? demoProjects.filter((p) => p.shoot_at).map((p) => ({ shoot_at: p.shoot_at!, package: p.package, sqft: p.sqft, address: p.address, lat: null, lon: null, duration_min: null, calendar_event_id: null }))
-    : ((await supabaseAdmin().from("projects").select("shoot_at, package, sqft, address, lat, lon, duration_min, calendar_event_id")
-        .gte("shoot_at", new Date(from.getTime() - 6 * 3600_000).toISOString()).lte("shoot_at", to.toISOString()).neq("status", "cancelled").not("shoot_at", "is", null)).data ?? []);
+    : await (async () => {
+        // If the database can't be read, fail loudly: showing every time as open could double-book Drew.
+        const { data, error } = await supabaseAdmin().from("projects").select("shoot_at, package, sqft, address, lat, lon, duration_min, calendar_event_id")
+          .gte("shoot_at", new Date(from.getTime() - 6 * 3600_000).toISOString()).lte("shoot_at", to.toISOString()).neq("status", "cancelled").not("shoot_at", "is", null);
+        if (error) throw new Error(`appointments: ${error.message}`);
+        return data ?? [];
+      })();
   const ours = new Set(rows.map((r) => r.calendar_event_id).filter(Boolean));
   const shoots = await Promise.all(rows.map(async (r): Promise<Appt> => {
     const start = Date.parse(r.shoot_at);

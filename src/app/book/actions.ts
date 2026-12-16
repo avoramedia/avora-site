@@ -33,7 +33,19 @@ export async function checkCode(raw: string): Promise<CodeCheck> {
   return { ok: true, terms, label: codeLabel(terms) };
 }
 
-export async function createBooking(_: BookState, form: FormData): Promise<BookState> {
+const HICCUP = "Our booking system is having a quick hiccup. Give it a minute and try again, or email drew@avoramedia.co and we'll book you in.";
+
+/** Books the shoot. If the database or another service is briefly down, the visitor gets a clear "try again" instead of a dead form. */
+export async function createBooking(prev: BookState, form: FormData): Promise<BookState> {
+  try {
+    return await book(prev, form);
+  } catch (e) {
+    console.error("[book] failed", e);
+    return { ok: false, message: HICCUP };
+  }
+}
+
+async function book(_: BookState, form: FormData): Promise<BookState> {
   const get = (k: string) => String(form.get(k) ?? "").trim();
   const name = get("name"), email = get("email").toLowerCase(), phone = get("phone"), brokerage = get("brokerage");
   const address = get("address"), size = get("size"), pkg = get("package"), slot = get("slot"), notes = get("notes");
@@ -87,7 +99,7 @@ export async function createBooking(_: BookState, form: FormData): Promise<BookS
   let clientId = existing?.id as string | undefined;
   if (!clientId) {
     const { data, error } = await db.from("clients").insert({ email, name, phone: phone || null, brokerage: brokerage || null }).select("id").single();
-    if (error) return { ok: false, message: "Something went wrong. Email drew@avoramedia.co and we'll book you in." };
+    if (error) return { ok: false, message: HICCUP };
     clientId = data.id;
   }
   const eventId = when ? await createEvent({
@@ -108,7 +120,7 @@ export async function createBooking(_: BookState, form: FormData): Promise<BookS
     delete rest.price; delete rest.discount_code;
     ({ error } = await db.from("projects").insert(rest));
   }
-  if (error) return { ok: false, message: "Something went wrong. Email drew@avoramedia.co and we'll book you in." };
+  if (error) return { ok: false, message: HICCUP };
 
   const whenText = when ? new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeStyle: "short", timeZone: "America/New_York" }).format(when) : "no time picked (request)";
   await sendEmail(env.notifyEmail, when ? `New booking${eventId ? " · on your calendar" : ""}: ${address}` : `New request: ${category.title} from ${name}`, `<p><b>${esc(name)}</b> (${esc(email)}${phone ? `, ${esc(phone)}` : ""}) booked <b>${esc(pkg)}</b>${addOns.length ? ` + ${esc(addOns.join(", "))}` : ""}${priceText ? ` · ${esc(priceText)}` : ""}.</p><p>${esc(address || "No location")}${category.askSize && size ? ` · ${esc(size)}` : ""}<br>${esc(whenText)}</p>${notes ? `<p>Notes: ${esc(notes)}</p>` : ""}${eventId ? `<p>📅 Added to your Google Calendar with a reminder 1 hour before.${lastEventLink ? ` <a href="${lastEventLink}">Open the event</a>` : ""}</p>` : ""}${when && !eventId ? `<p style="color:#b91c1c">Not added to your Google Calendar: ${esc(lastCalendarError || "unknown error")}</p>` : ""}<p><a href="${env.siteUrl}/admin">Open admin</a></p>`);

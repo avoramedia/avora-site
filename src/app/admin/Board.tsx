@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { addressCompare } from "@/lib/search";
 import { AnimatePresence, motion } from "motion/react";
 import type { Project } from "@/lib/data";
 import { CopyLink, ProjectRow } from "./ProjectRow";
@@ -79,11 +80,12 @@ function Delivered({ list }: { list: Project[] }) {
   );
 }
 
-/** Finished work, one fold per client so 38 Jody Buck listings don't bury the active jobs. */
+/** Finished work, one fold per client (A to Z, addresses A to Z inside) so 38 Jody Buck listings don't bury the active jobs. */
 function ByClient({ list }: { list: Project[] }) {
   const groups = new Map<string, Project[]>();
   for (const p of list) { const k = p.clients?.name ?? "No client"; groups.set(k, [...(groups.get(k) ?? []), p]); }
-  const sorted = [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const sorted = [...groups].sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: "base" }));
+  for (const [, ps] of sorted) ps.sort((a, b) => addressCompare(a.address, b.address));
   return <>{sorted.map(([name, ps]) => <ClientFold key={name} name={name} list={ps} />)}</>;
 }
 
